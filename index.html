@@ -122,7 +122,7 @@
   .entry-date .day{font-family:var(--font-serif);font-size:30px;font-weight:700;line-height:1;letter-spacing:-1px;}
   .entry-date .mon{font-size:12px;font-weight:600;color:var(--text2);margin-top:4px;display:block;}
   .entry-main{flex:1;min-width:0;}
-  .entry-text{font-size:15px;line-height:1.65;}
+  .entry-text{font-size:15px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden;}
   .entry-text .em{font-size:20px;}
   .entry-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:10px;}
   .entry-img{aspect-ratio:1;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:var(--surface-warm);overflow:hidden;}
@@ -1041,6 +1041,18 @@ async function deleteImageDeep(id){
 }
 
 function stripMd(s){ return (s||"").replace(/```[\s\S]*?```/g," ").replace(/!\[[^\]]*\]\([^)]*\)/g,"[图]").replace(/[#>*`\-]|\[|\]|\(|\)|\*\*/g," ").replace(/\s+/g," ").trim(); }
+/* 首页卡片用：去掉 markdown 标记，但保留原有换行和空行，避免分段被压成一坨 */
+function feedText(s){
+  return (s||"")
+    .replace(/```[\s\S]*?```/g," ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g,"[图]")
+    .replace(/[#>*`\-]|\[|\]|\(|\)|\*\*/g," ")
+    .split("\n")
+    .map(l=>l.replace(/[ \t]+/g," ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g,"\n\n")
+    .trim();
+}
 function inlineMd(s){
   s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (m,alt,src)=> src.startsWith("img:") ? `<img src="" data-xlj="${src.slice(4)}" alt="${alt}" class="xlj-img entry-img">` : `<img src="${src}" alt="${alt}">`);
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
@@ -1341,7 +1353,7 @@ async function renderFeed(){
       for(const id of imgIds){ const m=await mediaHtml(id); if(gen!==_feedGen)return; imgs+='<div class="entry-img">'+(m||"")+'</div>'; }
       imgs+='</div>';
     }
-    const text=stripMd(e.content)||"图片记录";
+    const text=feedText(e.content)||"图片记录";
     const comments=e.comments||[];
     const cmtHtml=comments.length?`<div class="comment-list">`+comments.map(c=>`<div class="comment"><span class="c-text">${esc(c.text)}</span><span class="c-time">${fmtCmt(c.ts)}</span></div>`).join("")+`</div>`:"";
     const block=document.createElement("div");
