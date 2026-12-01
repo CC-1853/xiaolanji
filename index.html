@@ -312,6 +312,54 @@
 
   .bk-cta{width:100%;margin-top:12px;padding:15px;font-size:15px;gap:8px;}
 
+  /* ===== 费用统计（册内汇总 + 独立明细页） ===== */
+  .exp-total{font-size:30px;font-weight:700;letter-spacing:-.02em;margin-top:8px;line-height:1.1;font-variant-numeric:tabular-nums;}
+  .exp-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;margin-top:14px;background:var(--surface-warm);}
+  .exp-bar i{display:block;height:100%;}
+  .exp-cat{display:flex;align-items:center;justify-content:space-between;padding:9px 0 0;font-size:13px;gap:10px;}
+  .exp-cat .l{display:flex;align-items:center;gap:7px;min-width:0;}
+  .exp-cat .dot{width:7px;height:7px;border-radius:50%;flex:none;}
+  .exp-cat .nm{font-weight:600;}
+  .exp-cat .n{font-size:11px;color:var(--text2);font-weight:500;}
+  .exp-cat .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .exp-empty{padding:6px 0 2px;font-size:12.5px;color:var(--text2);line-height:1.65;}
+
+  .exp-chips{display:flex;gap:7px;overflow-x:auto;padding:0 0 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+  .exp-chips::-webkit-scrollbar{display:none;}
+  .exp-chip{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:7px 13px;font-size:12px;font-family:var(--font);color:var(--text2);cursor:pointer;white-space:nowrap;}
+  .exp-chip.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700;}
+  .exp-day{display:flex;align-items:baseline;justify-content:space-between;margin:16px 0 6px;font-size:12px;font-weight:700;}
+  .exp-day span{font-size:11px;color:var(--text2);font-weight:600;}
+  .exp-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:2px 14px;box-shadow:var(--shadow-soft);}
+  .exp-row{display:flex;align-items:center;gap:10px;padding:12px 0;cursor:pointer;}
+  .exp-row+.exp-row{border-top:1px solid var(--border);}
+  .exp-row .info{flex:1;min-width:0;}
+  .exp-row .t{font-size:14px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .exp-row .m{font-size:11px;color:var(--text2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .exp-row .a{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .exp-row .thumbs{display:flex;gap:3px;flex:none;}
+  .exp-thumb{width:26px;height:26px;border-radius:6px;overflow:hidden;background:var(--surface-warm);}
+  .exp-thumb img{width:100%;height:100%;object-fit:cover;}
+  .exp-more{width:100%;margin-top:12px;border:none;background:transparent;color:var(--text2);font-size:12px;font-family:var(--font);padding:10px;cursor:pointer;}
+  .exp-amount{display:flex;align-items:baseline;gap:6px;margin:14px 0 4px;}
+  .exp-amount .c{font-size:22px;font-weight:700;color:var(--text2);}
+  .exp-amount input{border:none;background:transparent;font-family:var(--font);font-size:40px;font-weight:700;letter-spacing:-.02em;color:var(--text);outline:none;width:100%;min-width:0;font-variant-numeric:tabular-nums;padding:0;}
+  .exp-amount input::placeholder{color:var(--border);}
+  .exp-field{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:11px 14px;margin-bottom:10px;}
+  .exp-field label{display:block;font-size:11px;color:var(--text2);font-weight:600;margin-bottom:5px;}
+  .exp-field input{width:100%;border:none;background:transparent;font-family:var(--font);font-size:15px;color:var(--text);outline:none;min-width:0;}
+  .exp-label{font-size:11px;color:var(--text2);font-weight:600;margin:16px 0 8px;}
+  .exp-line{display:flex;align-items:center;gap:7px;margin:18px 0 0;min-width:0;}
+  .exp-line #ex-date{flex:none;font-size:12.5px;}
+  .exp-line .exp-chips{flex:1;min-width:0;padding-bottom:0;}
+  .exp-line .exp-new{flex:none;color:var(--primary);font-size:14px;padding:7px 11px;font-weight:600;}
+  .exp-note{display:block;width:100%;border:none;background:transparent;font-family:var(--font);font-size:15px;color:var(--text);outline:none;padding:0;margin-top:24px;}
+  .exp-note::placeholder{color:var(--text2);opacity:.65;}
+  #ex-imgs{margin-top:22px;}
+  .exp-add{aspect-ratio:1/1;border:1px dashed #CFC9DF;border-radius:12px;background:var(--surface);display:flex;align-items:center;justify-content:center;color:var(--text2);font-size:21px;line-height:1;cursor:pointer;font-family:var(--font);}
+  .exp-del-link{display:none;margin:32px auto 0;border:none;background:transparent;color:var(--text2);font-size:12.5px;font-family:var(--font);padding:10px 18px;cursor:pointer;}
+  #screen-expense-edit.active ~ .bottom-nav{display:none;}
+
   /* 清单整页：分类 + 阶梯 + 拖拉 */
   .ck-pagehead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;}
   .ck-pagehead h2{font-family:var(--font-serif);font-size:22px;font-weight:700;}
@@ -414,11 +462,10 @@
   /* ===== 底部导航：激活项填充圆 ===== */
   .bottom-nav{
     position:absolute;bottom:calc(22px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(250px,calc(100% - 44px));height:70px;
-    background:rgba(255,255,255,0.86);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    background:var(--nav-bg,rgba(255,255,255,0.86));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
     border:1px solid var(--border);
     border-radius:999px;box-shadow:var(--shadow-lg);display:flex;align-items:center;justify-content:space-around;padding:0 14px;z-index:90;
   }
-  [data-theme="dark"] .bottom-nav{background:rgba(30,32,51,0.88);}
   .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px;border:none;background:transparent;color:var(--text2);font-size:11px;font-weight:600;cursor:pointer;transition:color .2s;}
   .nav-item svg{width:22px;height:22px;padding:5px;box-sizing:content-box;border-radius:50%;transition:background-color .25s var(--ease),color .25s var(--ease),box-shadow .25s var(--ease);}
   .nav-item.active{color:var(--primary);}
@@ -645,6 +692,35 @@
       <span style="width:44px;flex-shrink:0;"></span>
     </div>
     <div id="ck-body"></div>
+  </section>
+
+  <!-- EXPENSE：册内费用明细整页 -->
+  <section class="screen" id="screen-expense">
+    <div class="topbar">
+      <button class="icon-btn" onclick="backToBook()">←</button>
+      <div class="bk-topbook" id="exp-topbook"><b>费用</b><i></i></div>
+      <button class="icon-btn" id="exp-add" title="记一笔">＋</button>
+    </div>
+    <div id="exp-body"></div>
+  </section>
+
+  <!-- EXPENSE EDIT：记一笔费用 -->
+  <section class="screen" id="screen-expense-edit">
+    <div class="ed-head">
+      <button class="back" onclick="cancelExpense()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>返回</button>
+      <span class="mode" id="ex-mode">记一笔费用</span>
+      <button class="save" id="ex-save" onclick="saveExpense()">保存</button>
+    </div>
+    <div class="exp-amount"><span class="c">¥</span><input id="ex-amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
+    <div class="exp-line">
+      <button class="exp-chip" id="ex-date" onclick="pickExpenseDate()">今天</button>
+      <div class="exp-chips" id="ex-cats"></div>
+      <button class="exp-chip exp-new" onclick="newExpCat()" title="新建类型">＋</button>
+    </div>
+    <input id="ex-note" class="exp-note" type="text" maxlength="40" placeholder="花在哪里，一句话" autocomplete="off">
+    <div class="ed-imgs" id="ex-imgs" style="grid-template-columns:repeat(4,1fr);"></div>
+    <input type="file" id="ex-file" accept="image/*" multiple hidden>
+    <button class="exp-del-link" id="ex-del">删除这笔</button>
   </section>
 
   <!-- PAGE：册内单页明细 -->
@@ -1271,7 +1347,7 @@ function extractTags(text){
 }
 
 /* ================= 视图切换 ================= */
-const NAV_OF={'home':'home','detail':'home','editor':'home','library':'library','book-detail':'library','checklist':'library','page':'library','report':'library','guides':'guides','guide-detail':'guides','profile':'profile','onboard':'home'};
+const NAV_OF={'home':'home','detail':'home','editor':'home','library':'library','book-detail':'library','checklist':'library','expense':'library','expense-edit':'library','page':'library','report':'library','guides':'guides','guide-detail':'guides','profile':'profile','onboard':'home'};
 function go(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   const scr=$('screen-'+id); if(scr) scr.classList.add('active');
@@ -1283,6 +1359,7 @@ function go(id){
   else if(id==='profile') renderProfile();
   else if(id==='book-detail') renderBookDetail();
   else if(id==='checklist') renderChecklist(currentBook);
+  else if(id==='expense') renderExpenses();
   else if(id==='report') renderReport();
   else if(id==='guides') renderGuides();
   else if(id==='guide-detail') renderGuideDetail();
@@ -1301,8 +1378,8 @@ function pickMedia(liveMode){
 
 /* ===== 外观（两个固定模式） ===== */
 var MODES={
-  light:{bg:'#F7F6FB',surface:'#FFFFFF',warm:'#F4F1F9',text:'#1E1F2E',text2:'#6E7086',border:'#EEEAF4',primary:'#A18CD1',soft:'#ECE6F8'},
-  dark:{bg:'#121327',surface:'#1E2033',warm:'#272A42',text:'#F4F4F8',text2:'#A6A8C0',border:'#2E3050',primary:'#B49FE8',soft:'#2E2A48'}
+  light:{bg:'#F7F6FB',surface:'#FFFFFF',warm:'#F4F1F9',text:'#1E1F2E',text2:'#6E7086',border:'#EEEAF4',primary:'#A18CD1',soft:'#ECE6F8',nav:'rgba(255,255,255,0.86)'},
+  dark:{bg:'#121327',surface:'#1E2033',warm:'#272A42',text:'#F4F4F8',text2:'#A6A8C0',border:'#2E3050',primary:'#B49FE8',soft:'#2E2A48',nav:'rgba(30,32,51,0.88)'}
 };
 var MODE_NAMES={light:'普通模式',dark:'暗色模式'};
 var state={mode:'light'};
@@ -1310,7 +1387,7 @@ function applyTheme(){
   var m=MODES[state.mode]; var r=document.documentElement.style;
   r.setProperty('--bg',m.bg); r.setProperty('--surface',m.surface); r.setProperty('--surface-warm',m.warm);
   r.setProperty('--text',m.text); r.setProperty('--text2',m.text2); r.setProperty('--border',m.border);
-  r.setProperty('--primary',m.primary); r.setProperty('--primary-soft',m.soft);
+  r.setProperty('--primary',m.primary); r.setProperty('--primary-soft',m.soft); r.setProperty('--nav-bg',m.nav);
   var tl=$('pf-theme-label'); if(tl) tl.textContent=MODE_NAMES[state.mode]+' ›';
 }
 function setMode(mode){
@@ -1482,7 +1559,7 @@ async function imageInUse(id){
   if(!id) return false;
   if((allEntries||[]).some(e=>(e.images||[]).includes(id))) return true;
   const books=await dbAll('books');
-  return books.some(b=>b.coverImg===id);
+  return books.some(b=>b.coverImg===id || (b.expenses||[]).some(x=>(x.images||[]).includes(id)));
 }
 async function setCover(file){
   if(!currentBook) return;
@@ -1519,6 +1596,202 @@ async function openBookDetail(id){
   const b=await getBook(id); if(!b){ renderShelf(); go('library'); return; }
   currentBook=b; go('book-detail');
 }
+/* ================= 费用统计：册内汇总 + 独立明细页 ================= */
+const EXP_CATS_DEFAULT=['交通','住宿','餐饮','门票','购物','其他'];
+const EXP_COLORS=['#7F77DD','#F0997B','#5DCAA5','#85B7EB','#B4B2A9','#ED93B1','#C0DD97','#F7C1C1'];
+function ensureExpCats(b){
+  b.expCats=Array.isArray(b.expCats)?b.expCats:[];
+  if(!b.expCats.length) b.expCats=EXP_CATS_DEFAULT.map((n,i)=>({id:'e'+i,name:n}));
+  return b.expCats;
+}
+function expColor(book,catId){
+  const cats=book.expCats||[]; const i=cats.findIndex(c=>c.id===catId);
+  return EXP_COLORS[(i<0?0:i)%EXP_COLORS.length];
+}
+function expNum(v){ const n=Number(v); return isFinite(n)?n:0; }
+function money(v){
+  const n=expNum(v);
+  return '¥'+n.toLocaleString('zh-CN',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2});
+}
+function expStats(book){
+  ensureExpCats(book);
+  const list=book.expenses||[];
+  const total=list.reduce((s,e)=>s+expNum(e.amount),0);
+  const rows=book.expCats.map(c=>{
+    const items=list.filter(e=>e.cat===c.id);
+    return {id:c.id,name:c.name,color:expColor(book,c.id),count:items.length,sum:items.reduce((s,e)=>s+expNum(e.amount),0)};
+  }).filter(r=>r.count>0).sort((a,b)=>b.sum-a.sum);
+  return {total,count:list.length,rows};
+}
+function expModuleHtml(book){
+  const {total,count,rows}=expStats(book);
+  if(!count){
+    return `<div class="bk-module" onclick="openExpenses()"><div class="mod-head"><h3>费用统计</h3><span>0 笔</span></div><p class="exp-empty">还没有记账。花一笔，同类型自动加总。</p><button class="btn-pill btn-ghost bk-cta" onclick="event.stopPropagation();openExpenses()">开始记账 ›</button></div>`;
+  }
+  const shown=rows.slice(0,5), rest=rows.slice(5);
+  const bar=rows.map(r=>`<i style="width:${total?Math.max(2,r.sum/total*100):0}%;background:${r.color}"></i>`).join('');
+  let catRows=shown.map(r=>`<div class="exp-cat"><div class="l"><span class="dot" style="background:${r.color}"></span><span class="nm">${esc(r.name)}</span><span class="n">${r.count} 笔</span></div><div class="v">${money(r.sum)}</div></div>`).join('');
+  if(rest.length){
+    const restSum=rest.reduce((s,r)=>s+r.sum,0), restN=rest.reduce((s,r)=>s+r.count,0);
+    catRows+=`<div class="exp-cat"><div class="l"><span class="dot" style="background:var(--border)"></span><span class="nm">其他 ${rest.length} 类</span><span class="n">${restN} 笔</span></div><div class="v">${money(restSum)}</div></div>`;
+  }
+  return `<div class="bk-module" onclick="openExpenses()"><div class="mod-head"><h3>费用统计</h3><span>${count} 笔</span></div><div class="exp-total">${money(total)}</div><div class="exp-bar">${bar}</div>${catRows}<button class="btn-pill btn-ghost bk-cta" onclick="event.stopPropagation();openExpenses()">查看全部 ${count} 笔 ›</button></div>`;
+}
+let expFilter='all', expLimit=60;
+let exEditId=null, exImgs=[], exOrigImgs=[], exDate=new Date(), exCat=null;
+function ymdOf(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtExpDay(d){ const p=String(d||'').split('-'); if(p.length<3) return '未填日期'; return `${Number(p[1])}月${Number(p[2])}日`; }
+function openExpenses(){ expFilter='all'; expLimit=60; go('expense'); }
+async function renderExpenses(){
+  const book=currentBook; if(!book) return;
+  ensureExpCats(book);
+  const all=(book.expenses||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
+  const total=all.reduce((s,e)=>s+expNum(e.amount),0);
+  const tb=$('exp-topbook'); tb.querySelector('b').textContent=book.title||'费用';
+  tb.querySelector('i').textContent=`${all.length} 笔 · ${money(total)}`;
+  const counts={}; all.forEach(e=>counts[e.cat]=(counts[e.cat]||0)+1);
+  const chips=[`<button class="exp-chip${expFilter==='all'?' on':''}" data-f="all">全部 ${all.length}</button>`]
+    .concat(book.expCats.filter(c=>counts[c.id]).map(c=>`<button class="exp-chip${expFilter===c.id?' on':''}" data-f="${c.id}">${esc(c.name)} ${counts[c.id]}</button>`)).join('');
+  const list=expFilter==='all'?all:all.filter(e=>e.cat===expFilter);
+  const filteredTotal=list.reduce((s,e)=>s+expNum(e.amount),0);
+  const shown=list.slice(0,expLimit);
+  const groups=[];
+  for(const e of shown){
+    const k=e.date||'';
+    let g=groups[groups.length-1];
+    if(!g||g.date!==k){ g={date:k,sum:0,items:[]}; groups.push(g); }
+    g.items.push(e); g.sum+=expNum(e.amount);
+  }
+  let body=`<div class="exp-total">${money(filteredTotal)}</div><p style="font-size:11.5px;color:var(--text2);margin-top:5px;">${list.length} 笔${expFilter==='all'?'':' · 只看这一类'}</p><div class="exp-chips" style="margin-top:14px;">${chips}</div>`;
+  if(!list.length){
+    body+=`<div class="exp-card" style="padding:22px 14px;"><p class="exp-empty" style="text-align:center;margin:0;">还没有记录。点右上角 ＋ 记第一笔。</p></div>`;
+  }else{
+    body+=groups.map(g=>`<div class="exp-day">${esc(fmtExpDay(g.date))}<span>当天 ${money(g.sum)}</span></div><div class="exp-card">`+g.items.map(e=>{
+      const cat=(book.expCats.find(c=>c.id===e.cat)||{}).name||'未分类';
+      const imgs=e.images||[];
+      const thumbs=imgs.slice(0,2).map(id=>`<span class="exp-thumb"><img data-expimg="${id}" alt=""></span>`).join('')
+        +(imgs.length>2?`<span class="exp-thumb" style="display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text2);background:var(--surface-warm);">+${imgs.length-2}</span>`:'');
+      return `<div class="exp-row" data-eid="${e.id}"><div class="info"><div class="t">${esc(e.note||'未命名')}</div><div class="m">${esc(cat)} · ${esc(fmtExpDay(e.date))}${imgs.length?' · '+imgs.length+' 张图':''}</div></div><div class="a">${money(e.amount)}</div>${imgs.length?`<div class="thumbs">${thumbs}</div>`:''}</div>`;
+    }).join('')+`</div>`).join('');
+    if(list.length>expLimit) body+=`<button class="exp-more" id="exp-more">加载更早的记录（还有 ${list.length-expLimit} 笔）</button>`;
+  }
+  $('exp-body').innerHTML=body;
+  $('exp-body').querySelectorAll('img[data-expimg]').forEach(async im=>{
+    const u=await imgUrl(im.dataset.expimg);
+    if(u) im.src=u; else { const t=im.closest('.exp-thumb'); if(t) t.remove(); }
+  });
+  $('exp-body').querySelectorAll('.exp-chip').forEach(ch=>ch.onclick=()=>{ expFilter=ch.dataset.f; expLimit=60; renderExpenses(); });
+  $('exp-body').querySelectorAll('.exp-row').forEach(r=>r.onclick=()=>openExpenseEditor(r.dataset.eid));
+  const more=$('exp-more'); if(more) more.onclick=()=>{ expLimit+=60; renderExpenses(); };
+  const add=$('exp-add'); if(add) add.onclick=()=>openExpenseEditor(null);
+}
+async function openExpenseEditor(id){
+  const book=currentBook; if(!book) return;
+  ensureExpCats(book);
+  exEditId=id||null;
+  const it=id?(book.expenses||[]).find(e=>e.id===id):null;
+  exImgs=it?(it.images||[]).slice():[];
+  exOrigImgs=exImgs.slice();
+  exDate=it&&it.date?new Date(it.date+'T12:00:00'):new Date();
+  exCat=it?it.cat:(book.expCats[0]&&book.expCats[0].id);
+  $('ex-mode').textContent=it?'编辑':'记一笔';
+  $('ex-amount').value=it?String(it.amount):'';
+  $('ex-note').value=it?(it.note||''):'';
+  $('ex-date').textContent=fmtExpDate(exDate);
+  const del=$('ex-del'); del.style.display=it?'block':'none'; del.onclick=()=>it&&delExpense(it.id);
+  renderExCats(); renderExImgs();
+  go('expense-edit');
+  setTimeout(()=>$('ex-amount').focus(),180);
+}
+function renderExCats(){
+  const book=currentBook; const box=$('ex-cats'); if(!box||!book) return;
+  ensureExpCats(book);
+  box.innerHTML=book.expCats.map(c=>`<button class="exp-chip${c.id===exCat?' on':''}" data-c="${c.id}">${esc(c.name)}</button>`).join('');
+  box.querySelectorAll('.exp-chip').forEach(el=>el.onclick=()=>{ exCat=el.dataset.c; renderExCats(); });
+}
+function newExpCat(){
+  const book=currentBook; if(!book) return;
+  const name=(window.prompt('新类型名，比如 咖啡、伴手礼')||'').trim();
+  if(!name) return;
+  ensureExpCats(book);
+  const nc={id:'e'+Date.now(),name:name.slice(0,10)};
+  book.expCats.push(nc); exCat=nc.id; renderExCats();
+}
+async function renderExImgs(){
+  const box=$('ex-imgs'); if(!box) return; box.innerHTML='';
+  for(const id of exImgs){
+    const d=document.createElement('div'); d.className='entry-img'; d.style.position='relative';
+    const m=await mediaHtml(id); if(m) d.innerHTML=m;
+    const x=document.createElement('span'); x.textContent='✕';
+    x.style.cssText='position:absolute;right:4px;top:4px;width:19px;height:19px;border-radius:50%;background:rgba(0,0,0,.52);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;z-index:4;';
+    x.onclick=(ev)=>{ ev.stopPropagation(); exImgs=exImgs.filter(v=>v!==id); renderExImgs(); };
+    d.appendChild(x); box.appendChild(d);
+  }
+  if(exImgs.length<MAX_IMG){
+    const a=document.createElement('button'); a.type='button'; a.className='exp-add'; a.textContent='+';
+    a.onclick=pickExpImages; box.appendChild(a);
+  }
+}
+function pickExpImages(){ const el=$('ex-file'); if(el) el.click(); }
+async function addExpImages(files){
+  let n=0;
+  for(const f of Array.from(files||[])){
+    if(!/^image\//.test(f.type||'')) continue;
+    if(exImgs.length>=MAX_IMG){ toast(`最多 ${MAX_IMG} 张图`); break; }
+    const b=await compressImage(f); if(!b) continue;
+    const id=uid(); await dbPut('images',{id,blob:b,name:f.name,addedAt:Date.now()});
+    exImgs.push(id); n++;
+  }
+  await renderExImgs();
+  if(n) toast(`已添加 ${n} 张图`);
+}
+function pickExpenseDate(){
+  dateTarget='expense';
+  dateCurYear=exDate.getFullYear(); dateCurMonth=exDate.getMonth(); dateTmpDay=exDate.getDate();
+  renderDateSheet(); openSheet('date-sheet');
+}
+async function dropExpImages(ids){
+  for(const id of ids||[]){
+    if(await imageInUse(id)) continue;
+    await dbDel('images',id); urlCache.delete(id);
+  }
+}
+function cancelExpense(){
+  const orphan=exImgs.filter(id=>!exOrigImgs.includes(id));
+  go('expense'); renderExpenses();
+  if(orphan.length) dropExpImages(orphan);
+}
+async function saveExpense(){
+  const book=currentBook; if(!book) return;
+  const raw=String($('ex-amount').value||'').replace(/[^\d.]/g,'');
+  const amt=parseFloat(raw);
+  if(!isFinite(amt)||amt<=0) return toast('先填一个金额');
+  const note=($('ex-note').value||'').trim()||'未命名';
+  if(!exCat){ ensureExpCats(book); exCat=book.expCats[0].id; }
+  book.expenses=book.expenses||[];
+  if(exEditId){
+    const it=book.expenses.find(e=>e.id===exEditId);
+    if(it) Object.assign(it,{amount:amt,note,cat:exCat,date:ymdOf(exDate),images:exImgs.slice(),updatedAt:Date.now()});
+  }else{
+    book.expenses.push({id:uid(),amount:amt,note,cat:exCat,date:ymdOf(exDate),images:exImgs.slice(),createdAt:Date.now()});
+  }
+  await persistBook(book);
+  const dropped=exOrigImgs.filter(id=>!exImgs.includes(id));
+  if(dropped.length) dropExpImages(dropped);
+  expFilter='all'; expLimit=60;
+  go('expense'); renderExpenses();
+  toast('已记账');
+}
+async function delExpense(id){
+  const book=currentBook; if(!book||!id) return;
+  const it=(book.expenses||[]).find(e=>e.id===id); if(!it) return;
+  book.expenses=book.expenses.filter(e=>e.id!==id);
+  await persistBook(book);
+  for(const img of (it.images||[])){ if(!(await imageInUse(img))){ await dbDel('images',img); urlCache.delete(img); } }
+  go('expense'); renderExpenses();
+  toast('已删除');
+}
+
 async function renderBookDetail(){
   const book=currentBook; if(!book){ renderShelf(); go('library'); return; }
   const chapters=allEntries.filter(e=>e.book===book.id).sort((a,b)=>a.createdAt-b.createdAt);
@@ -1536,7 +1809,7 @@ async function renderBookDetail(){
   const ckModule=`<div class="bk-module" onclick="openChecklist()"><div class="mod-head"><h3>事前准备清单</h3><span>${ckDone}/${ck.length} 已完成</span></div><div class="ck-bar"><i style="width:${pct}%"></i></div>${ck.length?ckPreview:'<p style="font-size:12px;color:var(--text2)">还没有清单，点进去列几件要准备的事。</p>'}<button class="btn-pill btn-ghost bk-cta" onclick="event.stopPropagation();openChecklist()">${ck.length>3?`查看全部 ${ck.length} 项`:'管理清单'} ›</button></div>`;
   const recent=chapters.slice().reverse().slice(0,3).map((e,i)=>`<button class="recent-item" onclick="showPage('${e.id}')"><span class="recent-no">0${i+1}</span><span class="recent-info"><b>${esc(displayTitle(e))}</b><i>${fmtDate(e.createdAt)} · ${stripMd(e.content).length} 字</i></span><span class="arr">›</span></button>`).join("");
   const diaryModule=`<div class="bk-module"><div class="mod-head"><h3>最近写的页</h3><span>${chapters.length} 页</span></div>${recent||'<p style="font-size:12px;color:var(--text2)">还没有日记。第一行写什么，这一页就叫什么。</p>'}<button class="btn-pill btn-pill-primary bk-cta" onclick="event.stopPropagation();openEditor({book:'${book.id}'})">✎ 开始记录</button></div>`;
-  $('bk-detail-body').innerHTML=head+ckModule+diaryModule;
+  $('bk-detail-body').innerHTML=head+ckModule+diaryModule+expModuleHtml(book);
   for(const im of $('bk-detail-body').querySelectorAll('img[data-cover]')){ const u=await imgUrl(im.dataset.cover); if(u) im.src=u; else im.remove(); }
   const eBtn=$('bk-edit'), dBtn=$('bk-del');
   if(eBtn) eBtn.onclick=()=>editBook(book);
@@ -1772,9 +2045,18 @@ function renderPage(){
 let edBook=null, edImgIds=[], edEditId=null, edPickedDate=null;
 const MAX_IMG=9;
 function fmtEdDate(d){ return `${d.getMonth()+1}月${d.getDate()}日`; }
+function fmtExpDate(d){
+  const t=new Date(); t.setHours(0,0,0,0);
+  const x=new Date(d); x.setHours(0,0,0,0);
+  const diff=Math.round((t-x)/86400000);
+  if(diff===0) return '今天';
+  if(diff===1) return '昨天';
+  return fmtEdDate(d);
+}
 function todayAt(d){ const n=new Date(); n.setFullYear(d.getFullYear(),d.getMonth(),d.getDate()); return n.getTime(); }
-let dateCurYear=0, dateCurMonth=0, dateTmpDay=0;
+let dateCurYear=0, dateCurMonth=0, dateTmpDay=0, dateTarget='editor';
 function pickEditorDate(){
+  dateTarget='editor';
   const d=edPickedDate||new Date();
   dateCurYear=d.getFullYear(); dateCurMonth=d.getMonth(); dateTmpDay=d.getDate();
   renderDateSheet(); openSheet('date-sheet');
@@ -1795,8 +2077,14 @@ function datePickToday(){
 }
 function dateConfirm(){
   const day=dateTmpDay||1;
-  edPickedDate=new Date(dateCurYear,dateCurMonth,day);
-  $('ed-date').textContent=fmtEdDate(edPickedDate);
+  const d=new Date(dateCurYear,dateCurMonth,day);
+  if(dateTarget==='expense'){
+    exDate=d;
+    const el=$('ex-date'); if(el) el.textContent=fmtExpDate(d);
+  }else{
+    edPickedDate=d;
+    const el=$('ed-date'); if(el) el.textContent=fmtEdDate(d);
+  }
   closeSheet(null,'date-sheet');
 }
 function renderDateSheet(){
@@ -2164,8 +2452,8 @@ async function lcPatch(cfg,content){ const body=JSON.stringify({blob:{__type:"By
 async function pullRemote(cfg){ return cfg.svc==="github"?gistPull(cfg):lcPull(cfg); }
 async function createRemote(cfg,content){ return cfg.svc==="github"?gistCreate(cfg,content):lcCreate(cfg,content); }
 async function pushRemote(cfg,content){ return cfg.svc==="github"?gistPatch(cfg,content):lcPatch(cfg,content); }
-async function gatherLocal(){ const entries=await dbAll("entries"); const books=await dbAll("books"); const refIds=new Set(); entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); }); const images={}, videos={}, liveEffects={}; for(const id of refIds){ const rec=await dbGet("images",id); if(rec){ let blob=rec.blob; if(blob&&blob.size>600*1024){ const nb=await compressImage(blob,1440,0.8); if(nb&&nb!==blob){ blob=nb; try{ await dbPut("images",{...rec,blob:nb}); }catch(e){ } } } images[id]=await blobToDataURL(blob); if(rec.liveEffect) liveEffects[id]=1; if(rec.videoId){ const v=await dbGet("images",rec.videoId); if(v){ videos[rec.videoId]={du:await blobToDataURL(v.blob), stillId:id, t:v.videoType||"video/mp4"}; } } if(rec.kind==="video"&&!rec.stillId){ if(!videos[id]) videos[id]={t:rec.videoType||"video/mp4"}; } } } return {entries,books,images,videos,liveEffects,tombstones:getTombstones()}; }
-function mergeData(local,remote){ const out={entries:[],images:{},videos:{},liveEffects:{},books:[],tombstones:{}}; const t=out.tombstones; for(const [k,v] of Object.entries(local.tombstones||{}))t[k]=Math.max(t[k]||0,v); for(const [k,v] of Object.entries((remote&&remote.tombstones)||{}))t[k]=Math.max(t[k]||0,v); const byId={}; for(const e of (local.entries||[]))byId[e.id]=e; for(const e of ((remote&&remote.entries)||[])){ const l=byId[e.id]; if(!l||(e.updatedAt||0)>(l.updatedAt||0))byId[e.id]=e; } for(const [id,e] of Object.entries(byId)){ const ts=t[id]; if(ts!==undefined&&ts>=(e.updatedAt||0)){ delete byId[id]; continue; } out.entries.push(e); } const bmap={}; for(const b of (local.books||[]))bmap[b.id]=b; for(const b of ((remote&&remote.books)||[])){ const l=bmap[b.id]; if(!l||(b.updatedAt||0)>(l.updatedAt||0))bmap[b.id]=b; } out.books=Object.values(bmap); const refIds=new Set(); out.entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); out.books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); }); for(const [id,du] of Object.entries((remote&&remote.images)||{}))if(refIds.has(id))out.images[id]=du; for(const [id,du] of Object.entries(local.images||{}))if(refIds.has(id))out.images[id]=du; for(const [vid,v] of Object.entries((remote&&remote.videos)||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [vid,v] of Object.entries(local.videos||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [id,v] of Object.entries((remote&&remote.liveEffects)||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; for(const [id,v] of Object.entries(local.liveEffects||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; return out; }
+async function gatherLocal(){ const entries=await dbAll("entries"); const books=await dbAll("books"); const refIds=new Set(); entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>refIds.add(i))); }); const images={}, videos={}, liveEffects={}; for(const id of refIds){ const rec=await dbGet("images",id); if(rec){ let blob=rec.blob; if(blob&&blob.size>600*1024){ const nb=await compressImage(blob,1440,0.8); if(nb&&nb!==blob){ blob=nb; try{ await dbPut("images",{...rec,blob:nb}); }catch(e){ } } } images[id]=await blobToDataURL(blob); if(rec.liveEffect) liveEffects[id]=1; if(rec.videoId){ const v=await dbGet("images",rec.videoId); if(v){ videos[rec.videoId]={du:await blobToDataURL(v.blob), stillId:id, t:v.videoType||"video/mp4"}; } } if(rec.kind==="video"&&!rec.stillId){ if(!videos[id]) videos[id]={t:rec.videoType||"video/mp4"}; } } } return {entries,books,images,videos,liveEffects,tombstones:getTombstones()}; }
+function mergeData(local,remote){ const out={entries:[],images:{},videos:{},liveEffects:{},books:[],tombstones:{}}; const t=out.tombstones; for(const [k,v] of Object.entries(local.tombstones||{}))t[k]=Math.max(t[k]||0,v); for(const [k,v] of Object.entries((remote&&remote.tombstones)||{}))t[k]=Math.max(t[k]||0,v); const byId={}; for(const e of (local.entries||[]))byId[e.id]=e; for(const e of ((remote&&remote.entries)||[])){ const l=byId[e.id]; if(!l||(e.updatedAt||0)>(l.updatedAt||0))byId[e.id]=e; } for(const [id,e] of Object.entries(byId)){ const ts=t[id]; if(ts!==undefined&&ts>=(e.updatedAt||0)){ delete byId[id]; continue; } out.entries.push(e); } const bmap={}; for(const b of (local.books||[]))bmap[b.id]=b; for(const b of ((remote&&remote.books)||[])){ const l=bmap[b.id]; if(!l||(b.updatedAt||0)>(l.updatedAt||0))bmap[b.id]=b; } out.books=Object.values(bmap); const refIds=new Set(); out.entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); out.books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>refIds.add(i))); }); for(const [id,du] of Object.entries((remote&&remote.images)||{}))if(refIds.has(id))out.images[id]=du; for(const [id,du] of Object.entries(local.images||{}))if(refIds.has(id))out.images[id]=du; for(const [vid,v] of Object.entries((remote&&remote.videos)||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [vid,v] of Object.entries(local.videos||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [id,v] of Object.entries((remote&&remote.liveEffects)||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; for(const [id,v] of Object.entries(local.liveEffects||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; return out; }
 async function applyMerged(m){ for(const e of m.entries){ const local=await dbGet("entries",e.id); if(!local||(e.updatedAt||0)>(local.updatedAt||0))await dbPut("entries",e); } for(const [id,ts] of Object.entries(m.tombstones)){ const local=await dbGet("entries",id); if(local&&(local.updatedAt||0)<=ts){ for(const img of (local.images||[]))await deleteImageDeep(img); await dbDel("entries",id); } } for(const [id,du] of Object.entries(m.images||{})){ if(m.videos&&m.videos[id])continue; const have=await dbGet("images",id); if(!have)await dbPut("images",{id,blob:dataURLToBlob(du),addedAt:Date.now()}); } for(const [vid,v] of Object.entries(m.videos||{})){ const have=await dbGet("images",vid); if(!have){ if(v.stillId){ await dbPut("images",{id:vid,blob:dataURLToBlob(v.du),kind:'video',name:'live-'+v.stillId,addedAt:Date.now(),videoType:v.t,stillId:v.stillId}); } else { const b=m.images&&m.images[vid]?dataURLToBlob(m.images[vid]):null; if(b)await dbPut("images",{id:vid,blob:b,kind:'video',name:'clip-'+vid,addedAt:Date.now(),videoType:v.t}); } } } for(const [vid,v] of Object.entries(m.videos||{})){ if(v.stillId){ const still=await dbGet("images",v.stillId); if(still&&still.videoId!==vid){ still.videoId=vid; await dbPut("images",still); } } } for(const id of Object.keys(m.liveEffects||{})){ const r=await dbGet("images",id); if(r&&!r.liveEffect&&!r.videoId){ r.liveEffect=1; await dbPut("images",r); } } for(const b of (m.books||[])){ const local=await dbGet("books",b.id); if(!local||(b.updatedAt||0)>(local.updatedAt||0))await dbPut("books",b); } urlCache.clear(); }
 let syncing=false;
 async function doSync(){ if(syncing)return; const cfg=readSyncForm(); saveSyncCfg(cfg);
@@ -2241,6 +2529,7 @@ $("sync-copy").onclick=copySyncCode;
 $("sync-import").onclick=importSyncCode;
 $("ed-img-file").addEventListener("change",e=>{ if(e.target.files&&e.target.files.length) addImages([...e.target.files]); e.target.value=""; });
 $("ed-live-file").addEventListener("change",e=>{ if(e.target.files&&e.target.files.length) addImages([...e.target.files],true); e.target.value=""; });
+$("ex-file").addEventListener("change",e=>{ if(e.target.files&&e.target.files.length) addExpImages([...e.target.files]); e.target.value=""; });
 $("cover-file").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; if(f) setCover(f); e.target.value=""; });
 $("import-file").addEventListener("change",e=>{ if(e.target.files&&e.target.files[0]) importBackup(e.target.files[0]); e.target.value=""; });
 document.addEventListener("click",e=>{
