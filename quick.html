@@ -307,6 +307,7 @@ async function commit(){
   const text=(el.value||"");
   if(!text.trim()){ setSt("还没写内容"); toast("还没写内容", true); el.focus(); return; }
   busy=true; goBtn.disabled=true; goBtn.textContent="上传中…"; setSt("上传中…");
+  let slowToast=setTimeout(()=>{ if(busy) toast("正在上传，稍等…"); }, 1200);
   try{
     await pushEntry(text);
     if((el.value||"")===text){ el.value=""; localStorage.removeItem(DRAFT); }
@@ -321,6 +322,7 @@ async function commit(){
     toast("没传上去，草稿已留", true);
     goBtn.textContent="保存";
   }finally{
+    clearTimeout(slowToast);
     busy=false; goBtn.disabled=false; el.focus();
   }
 }
