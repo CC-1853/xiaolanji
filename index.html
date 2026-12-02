@@ -1786,6 +1786,7 @@ async function delExpense(id){
   const book=currentBook; if(!book||!id) return;
   const it=(book.expenses||[]).find(e=>e.id===id); if(!it) return;
   book.expenses=book.expenses.filter(e=>e.id!==id);
+  book.expDel=book.expDel||{}; book.expDel[id]=Date.now();
   await persistBook(book);
   for(const img of (it.images||[])){ if(!(await imageInUse(img))){ await dbDel('images',img); urlCache.delete(img); } }
   go('expense'); renderExpenses();
@@ -1887,7 +1888,7 @@ function bindChecklist(book){
   body.querySelectorAll('.ck-item').forEach(el=>{
     const id=el.dataset.id;
     el.querySelector('[data-act="check"]').addEventListener('click',async ()=>{ const it=(book.checklist||[]).find(i=>i.id===id); if(!it)return; it.done=!it.done; el.classList.toggle('done',it.done); refreshCounts(); await persistBook(book); });
-    el.querySelector('[data-act="del"]').addEventListener('click',async ()=>{ book.checklist=(book.checklist||[]).filter(i=>i.id!==id); await persistBook(book); renderChecklist(book); });
+    el.querySelector('[data-act="del"]').addEventListener('click',async ()=>{ book.checklist=(book.checklist||[]).filter(i=>i.id!==id); book.ckDel=book.ckDel||{}; book.ckDel[id]=Date.now(); await persistBook(book); renderChecklist(book); });
     el.querySelector('[data-act="move"]').addEventListener('click',()=>openCatPicker(book,id));
     el.querySelector('.ck-text').addEventListener('click',()=>openCatPicker(book,id));
   });
@@ -2453,8 +2454,37 @@ async function pullRemote(cfg){ return cfg.svc==="github"?gistPull(cfg):lcPull(c
 async function createRemote(cfg,content){ return cfg.svc==="github"?gistCreate(cfg,content):lcCreate(cfg,content); }
 async function pushRemote(cfg,content){ return cfg.svc==="github"?gistPatch(cfg,content):lcPatch(cfg,content); }
 async function gatherLocal(){ const entries=await dbAll("entries"); const books=await dbAll("books"); const refIds=new Set(); entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>refIds.add(i))); }); const images={}, videos={}, liveEffects={}; for(const id of refIds){ const rec=await dbGet("images",id); if(rec){ let blob=rec.blob; if(blob&&blob.size>600*1024){ const nb=await compressImage(blob,1440,0.8); if(nb&&nb!==blob){ blob=nb; try{ await dbPut("images",{...rec,blob:nb}); }catch(e){ } } } images[id]=await blobToDataURL(blob); if(rec.liveEffect) liveEffects[id]=1; if(rec.videoId){ const v=await dbGet("images",rec.videoId); if(v){ videos[rec.videoId]={du:await blobToDataURL(v.blob), stillId:id, t:v.videoType||"video/mp4"}; } } if(rec.kind==="video"&&!rec.stillId){ if(!videos[id]) videos[id]={t:rec.videoType||"video/mp4"}; } } } return {entries,books,images,videos,liveEffects,tombstones:getTombstones()}; }
-function mergeData(local,remote){ const out={entries:[],images:{},videos:{},liveEffects:{},books:[],tombstones:{}}; const t=out.tombstones; for(const [k,v] of Object.entries(local.tombstones||{}))t[k]=Math.max(t[k]||0,v); for(const [k,v] of Object.entries((remote&&remote.tombstones)||{}))t[k]=Math.max(t[k]||0,v); const byId={}; for(const e of (local.entries||[]))byId[e.id]=e; for(const e of ((remote&&remote.entries)||[])){ const l=byId[e.id]; if(!l||(e.updatedAt||0)>(l.updatedAt||0))byId[e.id]=e; } for(const [id,e] of Object.entries(byId)){ const ts=t[id]; if(ts!==undefined&&ts>=(e.updatedAt||0)){ delete byId[id]; continue; } out.entries.push(e); } const bmap={}; for(const b of (local.books||[]))bmap[b.id]=b; for(const b of ((remote&&remote.books)||[])){ const l=bmap[b.id]; if(!l||(b.updatedAt||0)>(l.updatedAt||0))bmap[b.id]=b; } out.books=Object.values(bmap); const refIds=new Set(); out.entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); out.books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>refIds.add(i))); }); for(const [id,du] of Object.entries((remote&&remote.images)||{}))if(refIds.has(id))out.images[id]=du; for(const [id,du] of Object.entries(local.images||{}))if(refIds.has(id))out.images[id]=du; for(const [vid,v] of Object.entries((remote&&remote.videos)||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [vid,v] of Object.entries(local.videos||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [id,v] of Object.entries((remote&&remote.liveEffects)||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; for(const [id,v] of Object.entries(local.liveEffects||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; return out; }
-async function applyMerged(m){ for(const e of m.entries){ const local=await dbGet("entries",e.id); if(!local||(e.updatedAt||0)>(local.updatedAt||0))await dbPut("entries",e); } for(const [id,ts] of Object.entries(m.tombstones)){ const local=await dbGet("entries",id); if(local&&(local.updatedAt||0)<=ts){ for(const img of (local.images||[]))await deleteImageDeep(img); await dbDel("entries",id); } } for(const [id,du] of Object.entries(m.images||{})){ if(m.videos&&m.videos[id])continue; const have=await dbGet("images",id); if(!have)await dbPut("images",{id,blob:dataURLToBlob(du),addedAt:Date.now()}); } for(const [vid,v] of Object.entries(m.videos||{})){ const have=await dbGet("images",vid); if(!have){ if(v.stillId){ await dbPut("images",{id:vid,blob:dataURLToBlob(v.du),kind:'video',name:'live-'+v.stillId,addedAt:Date.now(),videoType:v.t,stillId:v.stillId}); } else { const b=m.images&&m.images[vid]?dataURLToBlob(m.images[vid]):null; if(b)await dbPut("images",{id:vid,blob:b,kind:'video',name:'clip-'+vid,addedAt:Date.now(),videoType:v.t}); } } } for(const [vid,v] of Object.entries(m.videos||{})){ if(v.stillId){ const still=await dbGet("images",v.stillId); if(still&&still.videoId!==vid){ still.videoId=vid; await dbPut("images",still); } } } for(const id of Object.keys(m.liveEffects||{})){ const r=await dbGet("images",id); if(r&&!r.liveEffect&&!r.videoId){ r.liveEffect=1; await dbPut("images",r); } } for(const b of (m.books||[])){ const local=await dbGet("books",b.id); if(!local||(b.updatedAt||0)>(local.updatedAt||0))await dbPut("books",b); } urlCache.clear(); }
+/* 册内数组按 id 并集合并：两台设备各记的费用/清单项都保留，不会因为整册后写覆盖而丢掉。
+   删除用独立的时间戳表（expDel/ckDel）判断，避免"另一端有这条"把它复活。 */
+function mergeListById(oldArr,newArr,delOld,delNew){
+  const byId={};
+  for(const it of (oldArr||[]))byId[it.id]=it;
+  for(const it of (newArr||[]))byId[it.id]=it;
+  const del=Object.assign({},delOld||{},delNew||{});
+  const out=[];
+  for(const id of Object.keys(byId)){
+    const it=byId[id];
+    const ts=del[id];
+    if(ts!==undefined&&ts>=(it.updatedAt||it.createdAt||0))continue;
+    out.push(it);
+  }
+  return out;
+}
+function mergeBookOne(l,r){
+  if(!l)return r; if(!r)return l;
+  const newer=(r.updatedAt||0)>(l.updatedAt||0)?r:l;
+  const older=newer===r?l:r;
+  const out=Object.assign({},newer);
+  out.expenses=mergeListById(older.expenses,newer.expenses,older.expDel,newer.expDel);
+  out.checklist=mergeListById(older.checklist,newer.checklist,older.ckDel,newer.ckDel);
+  out.expCats=mergeListById(older.expCats,newer.expCats,older.ecDel,newer.ecDel);
+  out.cats=mergeListById(older.cats,newer.cats,older.cDel,newer.cDel);
+  out.expDel=Object.assign({},older.expDel||{},newer.expDel||{});
+  out.ckDel=Object.assign({},older.ckDel||{},newer.ckDel||{});
+  return out;
+}
+function mergeData(local,remote){ const out={entries:[],images:{},videos:{},liveEffects:{},books:[],tombstones:{}}; const t=out.tombstones; for(const [k,v] of Object.entries(local.tombstones||{}))t[k]=Math.max(t[k]||0,v); for(const [k,v] of Object.entries((remote&&remote.tombstones)||{}))t[k]=Math.max(t[k]||0,v); const byId={}; for(const e of (local.entries||[]))byId[e.id]=e; for(const e of ((remote&&remote.entries)||[])){ const l=byId[e.id]; if(!l||(e.updatedAt||0)>(l.updatedAt||0))byId[e.id]=e; } for(const [id,e] of Object.entries(byId)){ const ts=t[id]; if(ts!==undefined&&ts>=(e.updatedAt||0)){ delete byId[id]; continue; } out.entries.push(e); } const bmap={}; for(const b of (local.books||[]))bmap[b.id]=b; for(const b of ((remote&&remote.books)||[])){ bmap[b.id]=mergeBookOne(bmap[b.id],b); } out.books=Object.values(bmap); const refIds=new Set(); out.entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); out.books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>refIds.add(i))); }); for(const [id,du] of Object.entries((remote&&remote.images)||{}))if(refIds.has(id))out.images[id]=du; for(const [id,du] of Object.entries(local.images||{}))if(refIds.has(id))out.images[id]=du; for(const [vid,v] of Object.entries((remote&&remote.videos)||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [vid,v] of Object.entries(local.videos||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [id,v] of Object.entries((remote&&remote.liveEffects)||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; for(const [id,v] of Object.entries(local.liveEffects||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; return out; }
+async function applyMerged(m){ for(const e of m.entries){ const local=await dbGet("entries",e.id); if(!local||(e.updatedAt||0)>(local.updatedAt||0))await dbPut("entries",e); } for(const [id,ts] of Object.entries(m.tombstones)){ const local=await dbGet("entries",id); if(local&&(local.updatedAt||0)<=ts){ for(const img of (local.images||[]))await deleteImageDeep(img); await dbDel("entries",id); } } for(const [id,du] of Object.entries(m.images||{})){ if(m.videos&&m.videos[id])continue; const have=await dbGet("images",id); if(!have)await dbPut("images",{id,blob:dataURLToBlob(du),addedAt:Date.now()}); } for(const [vid,v] of Object.entries(m.videos||{})){ const have=await dbGet("images",vid); if(!have){ if(v.stillId){ await dbPut("images",{id:vid,blob:dataURLToBlob(v.du),kind:'video',name:'live-'+v.stillId,addedAt:Date.now(),videoType:v.t,stillId:v.stillId}); } else { const b=m.images&&m.images[vid]?dataURLToBlob(m.images[vid]):null; if(b)await dbPut("images",{id:vid,blob:b,kind:'video',name:'clip-'+vid,addedAt:Date.now(),videoType:v.t}); } } } for(const [vid,v] of Object.entries(m.videos||{})){ if(v.stillId){ const still=await dbGet("images",v.stillId); if(still&&still.videoId!==vid){ still.videoId=vid; await dbPut("images",still); } } } for(const id of Object.keys(m.liveEffects||{})){ const r=await dbGet("images",id); if(r&&!r.liveEffect&&!r.videoId){ r.liveEffect=1; await dbPut("images",r); } } for(const b of (m.books||[])){ const local=await dbGet("books",b.id); if(!local||(b.updatedAt||0)>=(local.updatedAt||0))await dbPut("books",b); } urlCache.clear(); }
 let syncing=false;
 async function doSync(){ if(syncing)return; const cfg=readSyncForm(); saveSyncCfg(cfg);
   if(cfg.svc==="github"){ if(!cfg.token){ openSyncModal(); return toast("请先填写 GitHub 访问令牌"); } } else { if(!cfg.appId||!cfg.appKey||!cfg.api){ openSyncModal(); return toast("请先填写 LeanCloud 的 App ID / App Key / API 地址"); } }
@@ -2482,7 +2512,8 @@ async function doSync(){ if(syncing)return; const cfg=readSyncForm(); saveSyncCf
     let verify=null; try{ verify=await pullRemote(cfg); }catch(e){ break; }
     const allPresent=merged.entries.every(e=>(verify&&verify.entries||[]).some(ve=>ve.id===e.id));
     const booksPresent=(merged.books||[]).every(b=>(verify&&verify.books||[]).some(vb=>vb.id===b.id));
-    if(allPresent&&booksPresent)break;
+    const expOk=(merged.books||[]).every(b=>{ const vb=((verify&&verify.books)||[]).find(x=>x.id===b.id); return !vb||(vb.expenses||[]).length>=(b.expenses||[]).length; });
+    if(allPresent&&booksPresent&&expOk)break;
   }
   cfg.last=Date.now(); saveSyncCfg(cfg); $("sync-gist").value=cfg.gist; renderSyncMeta(); const imgN=Object.keys(merged.images).length, bkN=merged.books.length; toast(`同步完成：${merged.entries.length} 篇记录 · ${imgN} 张图片 · ${bkN} 册（${(outer.length/1024/1024).toFixed(1)}MB）`); }
   catch(err){ toast(err.message||"同步失败，请检查网络"); }
