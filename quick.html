@@ -8,11 +8,11 @@
 <style>
   :root{
     --bg:#FBFBFD; --fill:#FFFFFF; --text:#22232E; --muted:#A9AAB8; --line:#EFEFF4;
-    --err:#C0574F; --ok:#7E86A8; --soft:#F3F1FA; --chip:#FFFFFF; --accent:#8E7CC3;
+    --err:#C0574F; --ok:#3F8F66; --soft:#F3F1FA; --chip:#FFFFFF; --accent:#8E7CC3;
   }
   @media (prefers-color-scheme: dark){
     :root{ --bg:#15161C; --fill:#1E1F27; --text:#E8E8EE; --muted:#6E7080; --line:#282932;
-           --err:#D98A82; --ok:#8C93B5; --soft:#252633; --chip:#1E1F27; --accent:#A996DD; }
+           --err:#D98A82; --ok:#7FD1A2; --soft:#252633; --chip:#1E1F27; --accent:#A996DD; }
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{height:100%;margin:0;}
@@ -48,10 +48,21 @@
   #go:active{transform:translateY(1px);}
   #go:disabled{opacity:.55; cursor:default; box-shadow:none;}
   #go small{font-size:10px; opacity:.75;}
-  #bar{flex:none; padding:6px 18px 9px; border-top:1px solid var(--line); font-size:11.5px; color:var(--muted);}
-  #st{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  #st.ok{color:var(--ok);}
-  #st.err{color:var(--err);}
+  #bar{flex:none; padding:7px 16px 10px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted); min-height:34px; display:flex; align-items:center;}
+  #st{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; width:100%;}
+  #st.ok{color:var(--ok); font-weight:500;}
+  #st.err{color:var(--err); font-weight:500;}
+
+  #toast{
+    position:fixed; left:50%; bottom:84px; transform:translate(-50%,10px);
+    background:rgba(48,110,79,.95); color:#fff; font-size:13px; font-weight:400;
+    padding:9px 18px; border-radius:999px; white-space:nowrap;
+    opacity:0; pointer-events:none; z-index:40;
+    transition:opacity .16s ease, transform .16s ease;
+    box-shadow:0 6px 20px rgba(30,40,60,.18);
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0);}
+  #toast.bad{background:rgba(178,74,66,.96);}
 
   .sheet{position:fixed; inset:0; background:rgba(20,20,28,.28); display:flex; align-items:center; justify-content:center; padding:16px; z-index:20;}
   .sheet[hidden]{display:none;}
@@ -94,6 +105,7 @@
   <button id="go">保存</button>
 </div>
 <div id="bar"><span id="st">草稿会自动留在这里</span></div>
+<div id="toast"></div>
 
 <div class="sheet" id="sheet-book" hidden>
   <div class="panel">
@@ -136,6 +148,15 @@ let busy = false;
 let timer = null;
 
 function setSt(msg, kind){ st.textContent = msg; st.className = kind || ""; }
+
+const toastEl = document.getElementById("toast");
+let toastTimer = null;
+function toast(msg, bad){
+  toastEl.textContent = msg;
+  toastEl.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ toastEl.className = ""; }, 2400);
+}
 function hm(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
 function uid(){ return "q"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function bytesToB64(buf){ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
@@ -284,18 +305,20 @@ async function commit(){
   if(busy) return;
   clearTimeout(timer);
   const text=(el.value||"");
-  if(!text.trim()){ setSt("还没写内容"); el.focus(); return; }
+  if(!text.trim()){ setSt("还没写内容"); toast("还没写内容", true); el.focus(); return; }
   busy=true; goBtn.disabled=true; goBtn.textContent="上传中…"; setSt("上传中…");
   try{
     await pushEntry(text);
     if((el.value||"")===text){ el.value=""; localStorage.removeItem(DRAFT); }
     const targetName = selBook ? (((bookList.find(b=>b.id===selBook))||{}).title || "这一册") : "首页";
-    setSt("已同步到"+targetName+" · "+dateLabel()+" "+hm(), "ok");
+    setSt("已保存到"+targetName+" · "+dateLabel()+" "+hm(), "ok");
+    toast("已保存到"+targetName+" · "+hm());
     goBtn.textContent="已保存 ✓";
     setTimeout(()=>{ if(!busy) goBtn.textContent="保存"; }, 1800);
   }catch(e){
     localStorage.setItem(DRAFT,text);
-    setSt("没传上去，草稿已留，点保存重试","err");
+    setSt("没传上去，草稿已留","err");
+    toast("没传上去，草稿已留", true);
     goBtn.textContent="保存";
   }finally{
     busy=false; goBtn.disabled=false; el.focus();
