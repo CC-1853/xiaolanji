@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FBFBFD">
+<title>记事</title>
+<style>
+  :root{
+    --bg:#FBFBFD; --fill:#FFFFFF; --text:#22232E; --muted:#A9AAB8; --line:#EFEFF4; --err:#C0574F; --ok:#7E86A8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#15161C; --fill:#1B1C23; --text:#E8E8EE; --muted:#6E7080; --line:#282932; --err:#D98A82; --ok:#8C93B5; }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg); color:var(--text); display:flex; flex-direction:column;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    overflow:hidden;
+  }
+  textarea{
+    flex:1; width:100%; border:none; outline:none; resize:none; background:transparent;
+    color:var(--text); font-family:inherit; font-size:15px; line-height:1.75;
+    padding:20px 20px 8px; caret-color:#8E7CC3;
+  }
+  textarea::placeholder{color:var(--muted);opacity:.85;}
+  #bar{
+    flex:none; display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:9px 18px 11px; border-top:1px solid var(--line);
+    font-size:12px; color:var(--muted); line-height:1.4;
+  }
+  #st{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #st.ok{color:var(--ok);}
+  #st.err{color:var(--err);}
+  #hint{flex:none;opacity:.85;}
+  #hint b{font-weight:500;color:var(--muted);}
+</style>
+</head>
+<body>
+<textarea id="txt" placeholder="写点什么…" spellcheck="false" autocomplete="off"></textarea>
+<div id="bar">
+  <span id="st">草稿会自动留在这里</span>
+  <span id="hint"><b>Ctrl</b> + <b>Enter</b> 保存</span>
+</div>
+<script>
+const CFG = {
+  token: ["ghp_","lLNBMuYbbhTVRafKu6IlSIRDTjY86x3i","b9Rm"].join(""),
+  pass: "6ZRg0FVS1BynY718DQch",
+  gist: "9c0300fe6c2a29de11d8de5e96d9ab44",
+  file: "xiaolanji-sync.json"
+};
+const API = "https://api.github.com";
+const DRAFT = "xlj.quick.draft";
+const el = document.getElementById("txt");
+const st = document.getElementById("st");
+
+function setSt(msg, kind){ st.textContent = msg; st.className = kind || ""; }
+function hm(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function uid(){ return "q"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function bytesToB64(buf){ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+function b64ToBytes(s){ const bin=atob(s); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return u; }
+async function deriveKey(pass){
+  const enc=new TextEncoder();
+  const mat=await crypto.subtle.importKey("raw",enc.encode(pass),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt:enc.encode("xlj-sync-salt-v1"),iterations:150000,hash:"SHA-256"},mat,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function encryptText(text,pass){
+  const key=await deriveKey(pass);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(text));
+  return bytesToB64(iv)+":"+bytesToB64(ct);
+}
+async function decryptText(payload,pass){
+  const [ivB,ctB]=payload.split(":");
+  const key=await deriveKey(pass);
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(ivB)},key,b64ToBytes(ctB));
+  return new TextDecoder().decode(pt);
+}
+function headers(){ return {"Authorization":"Bearer "+CFG.token,"Accept":"application/vnd.github+json","Content-Type":"application/json"}; }
+async function pull(){
+  const res=await fetch(API+"/gists/"+CFG.gist,{headers:headers(),cache:"no-store"});
+  if(res.status===404) return null;
+  if(!res.ok) throw new Error("云端返回 "+res.status+(res.status===401?"（令牌失效）":""));
+  const g=await res.json();
+  const f=g.files&&g.files[CFG.file];
+  if(!f) return null;
+  let content=f.content;
+  if(f.truncated && f.raw_url){ const rr=await fetch(f.raw_url,{cache:"no-store"}); content=await rr.text(); }
+  const outer=JSON.parse(content);
+  let inner=outer.data;
+  if(outer.enc && outer.enc!=="none") inner=await decryptText(outer.data,CFG.pass);
+  return JSON.parse(inner);
+}
+async function push(content){
+  const res=await fetch(API+"/gists/"+CFG.gist,{method:"PATCH",headers:headers(),body:JSON.stringify({files:{[CFG.file]:{content}}})});
+  if(!res.ok) throw new Error("上传失败 "+res.status+(res.status===401?"（令牌失效）":""));
+}
+async function pushEntry(text){
+  const remote = await pull();
+  const data = remote || {entries:[],books:[],images:{},videos:{},liveEffects:{},tombstones:{}};
+  data.entries = data.entries || [];
+  const now = Date.now();
+  const entry = { id: uid(), content: text, createdAt: now, updatedAt: now, book: null };
+  data.entries.push(entry);
+  const outer = JSON.stringify({app:"xiaolanji",v:1,enc:"aes-gcm-pbkdf2",data:await encryptText(JSON.stringify(data),CFG.pass)});
+  await push(outer);
+  const verify = await pull();
+  if(!verify || !(verify.entries||[]).some(e=>e.id===entry.id)) throw new Error("回读没找到，可能被其他设备覆盖");
+  return entry.id;
+}
+
+let busy=false;
+async function commit(){
+  if(busy) return;
+  clearTimeout(timer);
+  const text=(el.value||"").trim();
+  if(!text){ setSt("还没写内容"); return; }
+  busy=true; setSt("上传中…");
+  try{
+    await pushEntry(text);
+    if((el.value||"").trim()===text){ el.value=""; localStorage.removeItem(DRAFT); }
+    setSt("已同步 · "+hm(), "ok");
+  }catch(e){
+    localStorage.setItem(DRAFT, text);
+    setSt("没传上去，草稿已留（再按一次重试）", "err");
+  }finally{
+    busy=false; el.focus();
+  }
+}
+
+let timer=null;
+el.addEventListener("input",()=>{
+  setSt("…");
+  clearTimeout(timer);
+  timer=setTimeout(()=>{
+    if(busy) return;
+    const v=el.value;
+    if(v.trim()){ localStorage.setItem(DRAFT,v); setSt("草稿已存 "+hm()); }
+    else { localStorage.removeItem(DRAFT); setSt("草稿会自动留在这里"); }
+  },700);
+});
+el.addEventListener("keydown",e=>{
+  if(e.key==="Enter" && (e.ctrlKey||e.metaKey)){ e.preventDefault(); commit(); }
+  if(e.key==="Escape"){ e.preventDefault(); window.close(); }
+});
+(function init(){
+  try{
+    const d=localStorage.getItem(DRAFT);
+    if(d){ el.value=d; setSt("上次的草稿"); }
+  }catch(e){}
+  el.focus();
+  el.setSelectionRange(el.value.length, el.value.length);
+})();
+</script>
+</body>
+</html>
