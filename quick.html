@@ -289,8 +289,10 @@ document.querySelectorAll(".sheet").forEach(s=>s.addEventListener("click",e=>{ i
 
 async function pushEntry(text){
   const remote=await pull();
-  const data=remote||{entries:[],books:[],images:{},videos:{},liveEffects:{},tombstones:{}};
+  if(!remote) throw new Error("云端读不到内容，先不保存，免得覆盖");
+  const data=remote;
   data.entries=data.entries||[];
+  data.media=data.media||{};
   const now=Date.now();
   const entry={id:uid(), content:text, tags:extractTags(text), images:[], comments:[], book:selBook||null, createdAt:stamp(), updatedAt:now};
   data.entries.push(entry);
@@ -319,7 +321,7 @@ async function commit(){
   }catch(e){
     localStorage.setItem(DRAFT,text);
     setSt("没传上去，草稿已留","err");
-    toast("没传上去，草稿已留", true);
+    toast(String(e&&e.message||"没传上去")+"，草稿已留", true);
     goBtn.textContent="保存";
   }finally{
     clearTimeout(slowToast);
