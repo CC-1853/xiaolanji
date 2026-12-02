@@ -1,5 +1,5 @@
 /* 小懒记 · 离线缓存 Service Worker */
-const CACHE = "xlj-cache-v36";
+const CACHE = "xlj-cache-v37";
 const ASSETS = [
   "./",
   "./index.html",
