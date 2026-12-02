@@ -7,10 +7,12 @@
 <title>记事</title>
 <style>
   :root{
-    --bg:#FBFBFD; --fill:#FFFFFF; --text:#22232E; --muted:#A9AAB8; --line:#EFEFF4; --err:#C0574F; --ok:#7E86A8;
+    --bg:#FBFBFD; --fill:#FFFFFF; --text:#22232E; --muted:#A9AAB8; --line:#EFEFF4;
+    --err:#C0574F; --ok:#7E86A8; --soft:#F3F1FA; --chip:#FFFFFF; --accent:#8E7CC3;
   }
   @media (prefers-color-scheme: dark){
-    :root{ --bg:#15161C; --fill:#1B1C23; --text:#E8E8EE; --muted:#6E7080; --line:#282932; --err:#D98A82; --ok:#8C93B5; }
+    :root{ --bg:#15161C; --fill:#1E1F27; --text:#E8E8EE; --muted:#6E7080; --line:#282932;
+           --err:#D98A82; --ok:#8C93B5; --soft:#252633; --chip:#1E1F27; --accent:#A996DD; }
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{height:100%;margin:0;}
@@ -19,30 +21,91 @@
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
     overflow:hidden;
   }
-  textarea{
+  #txt{
     flex:1; width:100%; border:none; outline:none; resize:none; background:transparent;
     color:var(--text); font-family:inherit; font-size:15px; line-height:1.75;
-    padding:20px 20px 8px; caret-color:#8E7CC3;
+    padding:18px 18px 6px; caret-color:var(--accent);
   }
-  textarea::placeholder{color:var(--muted);opacity:.85;}
-  #bar{
-    flex:none; display:flex; align-items:center; justify-content:space-between; gap:10px;
-    padding:9px 18px 11px; border-top:1px solid var(--line);
-    font-size:12px; color:var(--muted); line-height:1.4;
+  #txt::placeholder{color:var(--muted);opacity:.85;}
+  #tools{
+    flex:none; display:flex; align-items:center; gap:7px; padding:0 14px 8px;
   }
-  #st{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pill{
+    display:inline-flex; align-items:center; gap:5px; max-width:150px;
+    border:1px solid var(--line); background:var(--chip); color:var(--text);
+    border-radius:999px; padding:5px 11px; font-size:12px; font-family:inherit;
+    cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .pill.on{border-color:var(--accent); color:var(--accent);}
+  .pill i{color:var(--muted); font-style:normal; font-size:10px;}
+  #hint{margin-left:auto; flex:none; font-size:11.5px; color:var(--muted);}
+  #hint b{font-weight:500;}
+  #bar{flex:none; padding:6px 18px 9px; border-top:1px solid var(--line); font-size:11.5px; color:var(--muted);}
+  #st{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   #st.ok{color:var(--ok);}
   #st.err{color:var(--err);}
-  #hint{flex:none;opacity:.85;}
-  #hint b{font-weight:500;color:var(--muted);}
+
+  .sheet{position:fixed; inset:0; background:rgba(20,20,28,.28); display:flex; align-items:center; justify-content:center; padding:16px; z-index:20;}
+  .sheet[hidden]{display:none;}
+  .panel{
+    width:100%; max-width:330px; max-height:100%; overflow:auto;
+    background:var(--fill); border:1px solid var(--line); border-radius:16px; padding:8px;
+  }
+  .panel .t{font-size:11.5px; color:var(--muted); padding:8px 10px 4px;}
+  .opt{
+    display:flex; align-items:center; gap:8px; padding:10px; border-radius:10px;
+    font-size:14px; cursor:pointer; line-height:1.4;
+  }
+  .opt:hover{background:var(--soft);}
+  .opt.sel{color:var(--accent);}
+  .opt .dot{width:14px; flex:none; text-align:center; font-size:11px;}
+  .opt .nm{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .opt .sub{font-size:11px; color:var(--muted); flex:none;}
+
+  .cal-head{display:flex; align-items:center; justify-content:space-between; padding:6px 6px 2px;}
+  .cal-head button{border:none; background:transparent; color:var(--muted); font-size:16px; padding:6px 10px; cursor:pointer; font-family:inherit;}
+  .cal-head span{font-size:13px; font-weight:500;}
+  .cal-week{display:grid; grid-template-columns:repeat(7,1fr); padding:6px 4px 2px; font-size:11px; color:var(--muted); text-align:center;}
+  .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:2px; padding:2px 4px 6px;}
+  .cal-grid .d{
+    height:30px; display:flex; align-items:center; justify-content:center;
+    font-size:12.5px; border-radius:8px; cursor:pointer; color:var(--text);
+  }
+  .cal-grid .d:hover{background:var(--soft);}
+  .cal-grid .d.mute{color:var(--muted); opacity:.45;}
+  .cal-grid .d.today{color:var(--accent); font-weight:500;}
+  .cal-grid .d.sel{background:var(--accent); color:#fff; font-weight:500;}
 </style>
 </head>
 <body>
 <textarea id="txt" placeholder="写点什么…" spellcheck="false" autocomplete="off"></textarea>
-<div id="bar">
-  <span id="st">草稿会自动留在这里</span>
-  <span id="hint"><b>Ctrl</b> + <b>Enter</b> 保存</span>
+
+<div id="tools">
+  <button class="pill" id="pill-book">不归册 <i>▾</i></button>
+  <button class="pill" id="pill-date">今天 <i>▾</i></button>
+  <span id="hint"><b>Ctrl</b> + <b>Enter</b></span>
 </div>
+<div id="bar"><span id="st">草稿会自动留在这里</span></div>
+
+<div class="sheet" id="sheet-book" hidden>
+  <div class="panel">
+    <div class="t">放到哪里</div>
+    <div id="book-opts"></div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-date" hidden>
+  <div class="panel">
+    <div class="cal-head">
+      <button id="cal-prev">‹</button>
+      <span id="cal-title"></span>
+      <button id="cal-next">›</button>
+    </div>
+    <div class="cal-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+    <div class="cal-grid" id="cal-grid"></div>
+  </div>
+</div>
+
 <script>
 const CFG = {
   token: ["ghp_","lLNBMuYbbhTVRafKu6IlSIRDTjY86x3i","b9Rm"].join(""),
@@ -54,6 +117,13 @@ const API = "https://api.github.com";
 const DRAFT = "xlj.quick.draft";
 const el = document.getElementById("txt");
 const st = document.getElementById("st");
+
+let selBook = null;
+let selDate = null;
+let bookList = [];
+let calYear = 0, calMonth = 0;
+let busy = false;
+let timer = null;
 
 function setSt(msg, kind){ st.textContent = msg; st.className = kind || ""; }
 function hm(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
@@ -96,40 +166,129 @@ async function push(content){
   const res=await fetch(API+"/gists/"+CFG.gist,{method:"PATCH",headers:headers(),body:JSON.stringify({files:{[CFG.file]:{content}}})});
   if(!res.ok) throw new Error("上传失败 "+res.status+(res.status===401?"（令牌失效）":""));
 }
+
+function extractTags(text){
+  const out=[];
+  for(const m of (text||"").matchAll(/(?:^|\s)#([^\s#。，！？、,!.?；;：:"'（）()]{1,20})(?=\s|$)/g)){
+    const tag=m[1].trim();
+    if(tag && !out.includes(tag)) out.push(tag);
+    if(out.length>=5) break;
+  }
+  return out;
+}
+function dayStart(d){ const x=new Date(d); x.setHours(0,0,0,0); return x; }
+function dateLabel(){
+  if(!selDate) return "今天";
+  const diff=Math.round((dayStart(new Date())-dayStart(selDate))/86400000);
+  if(diff===0) return "今天";
+  if(diff===1) return "昨天";
+  return (selDate.getMonth()+1)+"月"+selDate.getDate()+"日";
+}
+function stamp(){
+  const now=new Date();
+  if(!selDate) return now.getTime();
+  if(Math.round((dayStart(now)-dayStart(selDate))/86400000)===0) return now.getTime();
+  const t=new Date(now); t.setFullYear(selDate.getFullYear(),selDate.getMonth(),selDate.getDate());
+  return t.getTime();
+}
+
+function paintPills(){
+  const pb=document.getElementById("pill-book"), pd=document.getElementById("pill-date");
+  const b=bookList.find(x=>x.id===selBook);
+  pb.textContent = (b?b.title:"不归册")+" ▾";
+  pb.className = "pill"+(b?" on":"");
+  pd.textContent = dateLabel()+" ▾";
+  pd.className = "pill"+(selDate?" on":"");
+}
+
+async function loadBooks(){
+  try{
+    const r=await pull();
+    bookList=(r&&r.books)?r.books:[]; bookList.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  }catch(e){ bookList=[]; }
+  renderBookOpts(); paintPills();
+}
+function renderBookOpts(){
+  const box=document.getElementById("book-opts");
+  box.innerHTML="";
+  const add=(id,name,sub)=>{
+    const d=document.createElement("div");
+    d.className="opt"+(String(selBook||"")===String(id)?" sel":"");
+    d.innerHTML=`<span class="dot">${String(selBook||"")===String(id)?"✓":""}</span><span class="nm"></span>${sub?`<span class="sub">${sub}</span>`:""}`;
+    d.querySelector(".nm").textContent=name;
+    d.onclick=()=>{ selBook=id||null; closeSheets(); renderBookOpts(); paintPills(); };
+    box.appendChild(d);
+  };
+  add("","不归册 · 首页","");
+  if(!bookList.length){ const p=document.createElement("div"); p.className="t"; p.textContent="还没有册，去网页端建一册就会出现在这里"; box.appendChild(p); }
+  for(const b of bookList) add(b.id,b.title||"未命名",b.entries?b.entries.length+" 页":"");
+}
+
+function renderCal(){
+  document.getElementById("cal-title").textContent = calYear+"年"+(calMonth+1)+"月";
+  const grid=document.getElementById("cal-grid");
+  grid.innerHTML="";
+  const first=new Date(calYear,calMonth,1);
+  const start=new Date(calYear,calMonth,1-first.getDay());
+  const today=dayStart(new Date());
+  const sel=selDate?dayStart(selDate):today;
+  for(let i=0;i<42;i++){
+    const d=new Date(start); d.setDate(start.getDate()+i);
+    const cell=document.createElement("div");
+    cell.className="d"+(d.getMonth()!==calMonth?" mute":"");
+    if(dayStart(d).getTime()===today.getTime()) cell.className+=" today";
+    if(dayStart(d).getTime()===sel.getTime()) cell.className+=" sel";
+    cell.textContent=d.getDate();
+    cell.onclick=()=>{ selDate=d; closeSheets(); paintPills(); };
+    grid.appendChild(cell);
+  }
+}
+
+function openSheet(id){ document.getElementById(id).hidden=false; }
+function closeSheets(){ document.getElementById("sheet-book").hidden=true; document.getElementById("sheet-date").hidden=true; }
+function anySheet(){ return !document.getElementById("sheet-book").hidden || !document.getElementById("sheet-date").hidden; }
+
+document.getElementById("pill-book").onclick=()=>{ renderBookOpts(); openSheet("sheet-book"); };
+document.getElementById("pill-date").onclick=()=>{
+  const d=selDate||new Date(); calYear=d.getFullYear(); calMonth=d.getMonth(); renderCal(); openSheet("sheet-date");
+};
+document.getElementById("cal-prev").onclick=()=>{ calMonth--; if(calMonth<0){calMonth=11;calYear--;} renderCal(); };
+document.getElementById("cal-next").onclick=()=>{ calMonth++; if(calMonth>11){calMonth=0;calYear++;} renderCal(); };
+document.querySelectorAll(".sheet").forEach(s=>s.addEventListener("click",e=>{ if(e.target===s) closeSheets(); }));
+
 async function pushEntry(text){
-  const remote = await pull();
-  const data = remote || {entries:[],books:[],images:{},videos:{},liveEffects:{},tombstones:{}};
-  data.entries = data.entries || [];
-  const now = Date.now();
-  const entry = { id: uid(), content: text, createdAt: now, updatedAt: now, book: null };
+  const remote=await pull();
+  const data=remote||{entries:[],books:[],images:{},videos:{},liveEffects:{},tombstones:{}};
+  data.entries=data.entries||[];
+  const now=Date.now();
+  const entry={id:uid(), content:text, tags:extractTags(text), images:[], comments:[], book:selBook||null, createdAt:stamp(), updatedAt:now};
   data.entries.push(entry);
-  const outer = JSON.stringify({app:"xiaolanji",v:1,enc:"aes-gcm-pbkdf2",data:await encryptText(JSON.stringify(data),CFG.pass)});
+  const outer=JSON.stringify({app:"xiaolanji",v:1,enc:"aes-gcm-pbkdf2",data:await encryptText(JSON.stringify(data),CFG.pass)});
   await push(outer);
-  const verify = await pull();
+  const verify=await pull();
   if(!verify || !(verify.entries||[]).some(e=>e.id===entry.id)) throw new Error("回读没找到，可能被其他设备覆盖");
   return entry.id;
 }
 
-let busy=false;
 async function commit(){
   if(busy) return;
   clearTimeout(timer);
-  const text=(el.value||"").trim();
-  if(!text){ setSt("还没写内容"); return; }
+  const text=(el.value||"");
+  if(!text.trim()){ setSt("还没写内容"); return; }
   busy=true; setSt("上传中…");
   try{
     await pushEntry(text);
-    if((el.value||"").trim()===text){ el.value=""; localStorage.removeItem(DRAFT); }
-    setSt("已同步 · "+hm(), "ok");
+    if((el.value||"")===text){ el.value=""; localStorage.removeItem(DRAFT); }
+    const targetName = selBook ? (((bookList.find(b=>b.id===selBook))||{}).title || "这一册") : "首页";
+    setSt("已同步到"+targetName+" · "+dateLabel()+" "+hm(), "ok");
   }catch(e){
-    localStorage.setItem(DRAFT, text);
-    setSt("没传上去，草稿已留（再按一次重试）", "err");
+    localStorage.setItem(DRAFT,text);
+    setSt("没传上去，草稿已留（再按一次重试）","err");
   }finally{
     busy=false; el.focus();
   }
 }
 
-let timer=null;
 el.addEventListener("input",()=>{
   setSt("…");
   clearTimeout(timer);
@@ -142,15 +301,23 @@ el.addEventListener("input",()=>{
 });
 el.addEventListener("keydown",e=>{
   if(e.key==="Enter" && (e.ctrlKey||e.metaKey)){ e.preventDefault(); commit(); }
-  if(e.key==="Escape"){ e.preventDefault(); window.close(); }
+  if(e.key==="Escape"){
+    e.preventDefault();
+    if(anySheet()){ closeSheets(); return; }
+    if(el.value.trim()) localStorage.setItem(DRAFT,el.value);
+    try{ window.close(); }catch(err){}
+  }
 });
+
 (function init(){
   try{
     const d=localStorage.getItem(DRAFT);
     if(d){ el.value=d; setSt("上次的草稿"); }
   }catch(e){}
+  paintPills();
   el.focus();
   el.setSelectionRange(el.value.length, el.value.length);
+  loadBooks();
 })();
 </script>
 </body>
