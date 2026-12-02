@@ -31,15 +31,23 @@
     flex:none; display:flex; align-items:center; gap:7px; padding:0 14px 8px;
   }
   .pill{
-    display:inline-flex; align-items:center; gap:5px; max-width:150px;
+    display:inline-flex; align-items:center; gap:5px; max-width:150px; min-width:0;
     border:1px solid var(--line); background:var(--chip); color:var(--text);
     border-radius:999px; padding:5px 11px; font-size:12px; font-family:inherit;
     cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
   .pill.on{border-color:var(--accent); color:var(--accent);}
   .pill i{color:var(--muted); font-style:normal; font-size:10px;}
-  #hint{margin-left:auto; flex:none; font-size:11.5px; color:var(--muted);}
-  #hint b{font-weight:500;}
+  #go{
+    flex:none; margin-left:auto; display:inline-flex; align-items:center; gap:5px;
+    border:none; background:var(--accent); color:#fff; border-radius:999px;
+    padding:7px 15px; font-size:13px; font-family:inherit; cursor:pointer;
+    box-shadow:0 2px 8px rgba(142,124,195,.28);
+  }
+  #go:hover{filter:brightness(1.05);}
+  #go:active{transform:translateY(1px);}
+  #go:disabled{opacity:.55; cursor:default; box-shadow:none;}
+  #go small{font-size:10px; opacity:.75;}
   #bar{flex:none; padding:6px 18px 9px; border-top:1px solid var(--line); font-size:11.5px; color:var(--muted);}
   #st{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   #st.ok{color:var(--ok);}
@@ -83,7 +91,7 @@
 <div id="tools">
   <button class="pill" id="pill-book">不归册 <i>▾</i></button>
   <button class="pill" id="pill-date">今天 <i>▾</i></button>
-  <span id="hint"><b>Ctrl</b> + <b>Enter</b></span>
+  <button id="go">保存</button>
 </div>
 <div id="bar"><span id="st">草稿会自动留在这里</span></div>
 
@@ -117,6 +125,8 @@ const API = "https://api.github.com";
 const DRAFT = "xlj.quick.draft";
 const el = document.getElementById("txt");
 const st = document.getElementById("st");
+const goBtn = document.getElementById("go");
+goBtn.title = "保存并上传（也可以按 Ctrl+Enter）";
 
 let selBook = null;
 let selDate = null;
@@ -274,20 +284,24 @@ async function commit(){
   if(busy) return;
   clearTimeout(timer);
   const text=(el.value||"");
-  if(!text.trim()){ setSt("还没写内容"); return; }
-  busy=true; setSt("上传中…");
+  if(!text.trim()){ setSt("还没写内容"); el.focus(); return; }
+  busy=true; goBtn.disabled=true; goBtn.textContent="上传中…"; setSt("上传中…");
   try{
     await pushEntry(text);
     if((el.value||"")===text){ el.value=""; localStorage.removeItem(DRAFT); }
     const targetName = selBook ? (((bookList.find(b=>b.id===selBook))||{}).title || "这一册") : "首页";
     setSt("已同步到"+targetName+" · "+dateLabel()+" "+hm(), "ok");
+    goBtn.textContent="已保存 ✓";
+    setTimeout(()=>{ if(!busy) goBtn.textContent="保存"; }, 1800);
   }catch(e){
     localStorage.setItem(DRAFT,text);
-    setSt("没传上去，草稿已留（再按一次重试）","err");
+    setSt("没传上去，草稿已留，点保存重试","err");
+    goBtn.textContent="保存";
   }finally{
-    busy=false; el.focus();
+    busy=false; goBtn.disabled=false; el.focus();
   }
 }
+goBtn.onclick=()=>commit();
 
 el.addEventListener("input",()=>{
   setSt("…");
