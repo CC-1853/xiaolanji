@@ -986,7 +986,8 @@ async function metaSet(k,v){ await dbPut("meta",{k,v}); }
 const urlCache = new Map();
 async function imgUrl(id){
   if (urlCache.has(id)) return urlCache.get(id);
-  const rec = await dbGet("images", id);
+  let rec = await dbGet("images", id);
+  if (!rec) { try { rec = await fetchMedia(id); } catch(e) { rec = null; } }
   if (!rec) return "";
   const u = URL.createObjectURL(rec.blob);
   urlCache.set(id, u);
@@ -2422,6 +2423,8 @@ const DEFAULT_SYNC={svc:"github",
   token:["ghp_","lLNBMuYbbhTVRafKu6IlSIRDTjY86x3i","b9Rm"].join(""),
   pass:"6ZRg0FVS1BynY718DQch",
   gist:"9c0300fe6c2a29de11d8de5e96d9ab44",
+  mgist:"39a4f267812ff9c727ef22baa9457fc5",
+  mowner:"CC-1853",
   auto:true};
 function getSyncCfg(){
   let c={}; try{ c=JSON.parse(localStorage.getItem("xlj.sync")||"{}")||{}; }catch{ c={}; }
@@ -2445,6 +2448,56 @@ function ghHeaders(cfg){ return {"Authorization":"Bearer "+cfg.token,"Accept":"a
 async function gistPull(cfg){ const res=await fetch("https://api.github.com/gists/"+cfg.gist,{headers:ghHeaders(cfg),cache:"no-store"}); if(res.status===404)return null; if(!res.ok)throw new Error("GitHub 返回 "+res.status+(res.status===401?"（令牌无效或过期）":"")); const g=await res.json(); const f=g.files&&g.files[SYNC_FILE]; if(!f)throw new Error("云端数据缺失"); let content=f.content; if(f.truncated){ const rr=await fetch(f.raw_url,{cache:"no-store"}); if(!rr.ok)throw new Error("云端数据过大，拉取失败："+rr.status); content=await rr.text(); } const outer=JSON.parse(content); let inner=outer.data; if(outer.enc&&outer.enc!=="none"){ if(!cfg.pass)throw new Error("云端数据已加密，请填写同步口令"); inner=await decryptText(outer.data,cfg.pass); } return JSON.parse(inner); }
 async function gistCreate(cfg,content){ const res=await fetch("https://api.github.com/gists",{method:"POST",headers:ghHeaders(cfg),body:JSON.stringify({description:"小懒记同步数据（加密备份）",public:false,files:{[SYNC_FILE]:{content}}})}); if(!res.ok)throw new Error("创建同步仓库失败："+res.status+(res.status===401?"（令牌无效或未勾选 gist 权限）":"")); const g=await res.json(); return g.id; }
 async function gistPatch(cfg,content){ const res=await fetch("https://api.github.com/gists/"+cfg.gist,{method:"PATCH",headers:ghHeaders(cfg),body:JSON.stringify({files:{[SYNC_FILE]:{content}}})}); if(!res.ok)throw new Error("上传失败："+res.status+(res.status===401?"（令牌无效或过期）":"")); return cfg.gist; }
+
+/* ---------- 媒体单独存放 ----------
+   同步主文件只放文字和「媒体索引」，图片/视频本体存在另一个 Gist。
+   原因：主文件每次保存都要整份上传+回读，一张 500KB 的图就会让保存卡一分多钟。
+   媒体按张上传（只在新增图片时），本地缺图时按需从 raw 地址下载。 */
+const mediaPending = new Map();
+function mediaFileName(id){ return "m-"+String(id).replace(/[^A-Za-z0-9_-]/g,"")+".txt"; }
+function mediaRawUrl(id){
+  const c=getSyncCfg();
+  const m=c.mgist||DEFAULT_SYNC.mgist, o=c.mowner||DEFAULT_SYNC.mowner;
+  return "https://gist.githubusercontent.com/"+o+"/"+m+"/raw/"+mediaFileName(id);
+}
+async function uploadMedia(cfg,id){
+  const rec=await dbGet("images",id);
+  if(!rec||!rec.blob) return false;
+  let blob=rec.blob;
+  if(blob.size>600*1024){
+    const nb=await compressImage(blob,1440,0.8);
+    if(nb&&nb!==blob){ blob=nb; try{ await dbPut("images",{...rec,blob:nb}); }catch(e){} }
+  }
+  const du=await blobToDataURL(blob);
+  const payload=JSON.stringify({app:"xiaolanji",v:1,enc:"aes-gcm-pbkdf2",data:await encryptText(du,cfg.pass)});
+  const res=await fetch("https://api.github.com/gists/"+cfg.mgist,{method:"PATCH",headers:ghHeaders(cfg),body:JSON.stringify({files:{[mediaFileName(id)]:{content:payload}}})});
+  if(!res.ok) throw new Error("图片上传失败："+res.status);
+  try{ if(res.body&&res.body.cancel) res.body.cancel(); }catch(e){}
+  return true;
+}
+async function fetchMedia(id){
+  const have=await dbGet("images",id);
+  if(have) return have;
+  if(mediaPending.has(id)) return mediaPending.get(id);
+  const p=(async()=>{
+    const res=await fetch(mediaRawUrl(id),{cache:"no-store"});
+    if(!res.ok) return null;
+    const outer=JSON.parse(await res.text());
+    const du=(outer.enc&&outer.enc!=="none")?await decryptText(outer.data,getSyncCfg().pass):outer.data;
+    const rec={id,blob:dataURLToBlob(du),addedAt:Date.now()};
+    const idx=(await metaGet("mediaIndex"))||{};
+    const info=idx[id];
+    if(info){
+      if(info.k==="vid"){ rec.kind="video"; if(info.t)rec.videoType=info.t; if(info.stillId)rec.stillId=info.stillId; }
+      if(info.live) rec.liveEffect=1;
+      if(info.vid) rec.videoId=info.vid;
+    }
+    await dbPut("images",rec);
+    return rec;
+  })().finally(()=>mediaPending.delete(id));
+  mediaPending.set(id,p);
+  return p;
+}
 function lcBase(cfg){ let b=(cfg.api||"").trim().replace(/\/+$/,""); if(!/\/1\.1$/.test(b))b+="/1.1"; return b; }
 function lcHeaders(cfg){ return {"X-LC-Id":cfg.appId,"X-LC-Key":cfg.appKey,"Content-Type":"application/json"}; }
 async function lcPull(cfg){ const res=await fetch(lcBase(cfg)+"/classes/XLJSync/"+cfg.gist,{headers:lcHeaders(cfg)}); if(res.status===404)return null; if(!res.ok)throw new Error("LeanCloud 返回 "+res.status+(res.status===401?"（App ID/Key 无效）":"")); const obj=await res.json(); const b=obj.blob; if(!b||!b.base64)return null; const outer=JSON.parse(b64ToStr(b.base64)); let inner=outer.data; if(outer.enc&&outer.enc!=="none"){ if(!cfg.pass)throw new Error("云端数据已加密，请填写同步口令"); try{ inner=await decryptText(outer.data,cfg.pass);}catch(e){return null;} } return JSON.parse(inner); }
@@ -2453,7 +2506,23 @@ async function lcPatch(cfg,content){ const body=JSON.stringify({blob:{__type:"By
 async function pullRemote(cfg){ return cfg.svc==="github"?gistPull(cfg):lcPull(cfg); }
 async function createRemote(cfg,content){ return cfg.svc==="github"?gistCreate(cfg,content):lcCreate(cfg,content); }
 async function pushRemote(cfg,content){ return cfg.svc==="github"?gistPatch(cfg,content):lcPatch(cfg,content); }
-async function gatherLocal(){ const entries=await dbAll("entries"); const books=await dbAll("books"); const refIds=new Set(); entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>refIds.add(i))); }); const images={}, videos={}, liveEffects={}; for(const id of refIds){ const rec=await dbGet("images",id); if(rec){ let blob=rec.blob; if(blob&&blob.size>600*1024){ const nb=await compressImage(blob,1440,0.8); if(nb&&nb!==blob){ blob=nb; try{ await dbPut("images",{...rec,blob:nb}); }catch(e){ } } } images[id]=await blobToDataURL(blob); if(rec.liveEffect) liveEffects[id]=1; if(rec.videoId){ const v=await dbGet("images",rec.videoId); if(v){ videos[rec.videoId]={du:await blobToDataURL(v.blob), stillId:id, t:v.videoType||"video/mp4"}; } } if(rec.kind==="video"&&!rec.stillId){ if(!videos[id]) videos[id]={t:rec.videoType||"video/mp4"}; } } } return {entries,books,images,videos,liveEffects,tombstones:getTombstones()}; }
+function collectMediaRefs(entries,books){ const s=new Set(); entries.forEach(e=>(e.images||[]).forEach(i=>s.add(i))); books.forEach(b=>{ if(b.coverImg)s.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>s.add(i))); }); return s; }
+async function gatherLocal(){
+  const entries=await dbAll("entries"), books=await dbAll("books");
+  const refIds=collectMediaRefs(entries,books);
+  const media={};
+  for(const id of refIds){
+    const rec=await dbGet("images",id);
+    if(!rec||!rec.blob) continue;                 // 本地还没下载到的图不写索引，等拿到再说
+    const m={k:rec.kind==="video"?"vid":"img"};
+    if(rec.videoType) m.t=rec.videoType;
+    if(rec.stillId) m.stillId=rec.stillId;
+    if(rec.liveEffect) m.live=1;
+    if(rec.videoId) m.vid=rec.videoId;
+    media[id]=m;
+  }
+  return {entries,books,media,tombstones:getTombstones()};
+}
 /* 册内数组按 id 并集合并：两台设备各记的费用/清单项都保留，不会因为整册后写覆盖而丢掉。
    删除用独立的时间戳表（expDel/ckDel）判断，避免"另一端有这条"把它复活。 */
 function mergeListById(oldArr,newArr,delOld,delNew){
@@ -2483,8 +2552,8 @@ function mergeBookOne(l,r){
   out.ckDel=Object.assign({},older.ckDel||{},newer.ckDel||{});
   return out;
 }
-function mergeData(local,remote){ const out={entries:[],images:{},videos:{},liveEffects:{},books:[],tombstones:{}}; const t=out.tombstones; for(const [k,v] of Object.entries(local.tombstones||{}))t[k]=Math.max(t[k]||0,v); for(const [k,v] of Object.entries((remote&&remote.tombstones)||{}))t[k]=Math.max(t[k]||0,v); const byId={}; for(const e of (local.entries||[]))byId[e.id]=e; for(const e of ((remote&&remote.entries)||[])){ const l=byId[e.id]; if(!l||(e.updatedAt||0)>(l.updatedAt||0))byId[e.id]=e; } for(const [id,e] of Object.entries(byId)){ const ts=t[id]; if(ts!==undefined&&ts>=(e.updatedAt||0)){ delete byId[id]; continue; } out.entries.push(e); } const bmap={}; for(const b of (local.books||[]))bmap[b.id]=b; for(const b of ((remote&&remote.books)||[])){ bmap[b.id]=mergeBookOne(bmap[b.id],b); } out.books=Object.values(bmap); const refIds=new Set(); out.entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); out.books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>refIds.add(i))); }); for(const [id,du] of Object.entries((remote&&remote.images)||{}))if(refIds.has(id))out.images[id]=du; for(const [id,du] of Object.entries(local.images||{}))if(refIds.has(id))out.images[id]=du; for(const [vid,v] of Object.entries((remote&&remote.videos)||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [vid,v] of Object.entries(local.videos||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [id,v] of Object.entries((remote&&remote.liveEffects)||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; for(const [id,v] of Object.entries(local.liveEffects||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; return out; }
-async function applyMerged(m){ for(const e of m.entries){ const local=await dbGet("entries",e.id); if(!local||(e.updatedAt||0)>(local.updatedAt||0))await dbPut("entries",e); } for(const [id,ts] of Object.entries(m.tombstones)){ const local=await dbGet("entries",id); if(local&&(local.updatedAt||0)<=ts){ for(const img of (local.images||[]))await deleteImageDeep(img); await dbDel("entries",id); } } for(const [id,du] of Object.entries(m.images||{})){ if(m.videos&&m.videos[id])continue; const have=await dbGet("images",id); if(!have)await dbPut("images",{id,blob:dataURLToBlob(du),addedAt:Date.now()}); } for(const [vid,v] of Object.entries(m.videos||{})){ const have=await dbGet("images",vid); if(!have){ if(v.stillId){ await dbPut("images",{id:vid,blob:dataURLToBlob(v.du),kind:'video',name:'live-'+v.stillId,addedAt:Date.now(),videoType:v.t,stillId:v.stillId}); } else { const b=m.images&&m.images[vid]?dataURLToBlob(m.images[vid]):null; if(b)await dbPut("images",{id:vid,blob:b,kind:'video',name:'clip-'+vid,addedAt:Date.now(),videoType:v.t}); } } } for(const [vid,v] of Object.entries(m.videos||{})){ if(v.stillId){ const still=await dbGet("images",v.stillId); if(still&&still.videoId!==vid){ still.videoId=vid; await dbPut("images",still); } } } for(const id of Object.keys(m.liveEffects||{})){ const r=await dbGet("images",id); if(r&&!r.liveEffect&&!r.videoId){ r.liveEffect=1; await dbPut("images",r); } } for(const b of (m.books||[])){ const local=await dbGet("books",b.id); if(!local||(b.updatedAt||0)>=(local.updatedAt||0))await dbPut("books",b); } urlCache.clear(); }
+function mergeData(local,remote){ const out={entries:[],images:{},videos:{},liveEffects:{},media:{},books:[],tombstones:{}}; const t=out.tombstones; for(const [k,v] of Object.entries(local.tombstones||{}))t[k]=Math.max(t[k]||0,v); for(const [k,v] of Object.entries((remote&&remote.tombstones)||{}))t[k]=Math.max(t[k]||0,v); const byId={}; for(const e of (local.entries||[]))byId[e.id]=e; for(const e of ((remote&&remote.entries)||[])){ const l=byId[e.id]; if(!l||(e.updatedAt||0)>(l.updatedAt||0))byId[e.id]=e; } for(const [id,e] of Object.entries(byId)){ const ts=t[id]; if(ts!==undefined&&ts>=(e.updatedAt||0)){ delete byId[id]; continue; } out.entries.push(e); } const bmap={}; for(const b of (local.books||[]))bmap[b.id]=b; for(const b of ((remote&&remote.books)||[])){ bmap[b.id]=mergeBookOne(bmap[b.id],b); } out.books=Object.values(bmap); const refIds=new Set(); out.entries.forEach(e=>(e.images||[]).forEach(i=>refIds.add(i))); out.books.forEach(b=>{ if(b.coverImg)refIds.add(b.coverImg); (b.expenses||[]).forEach(x=>(x.images||[]).forEach(i=>refIds.add(i))); }); for(const [id,du] of Object.entries((remote&&remote.images)||{}))if(refIds.has(id))out.images[id]=du; for(const [id,du] of Object.entries(local.images||{}))if(refIds.has(id))out.images[id]=du; for(const [vid,v] of Object.entries((remote&&remote.videos)||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [vid,v] of Object.entries(local.videos||{}))if((v.stillId&&refIds.has(v.stillId))||(!v.stillId&&refIds.has(vid)))out.videos[vid]=v; for(const [id,v] of Object.entries((remote&&remote.liveEffects)||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; for(const [id,v] of Object.entries(local.liveEffects||{}))if(v&&refIds.has(id))out.liveEffects[id]=1; for(const [id,m] of Object.entries((remote&&remote.media)||{}))if(refIds.has(id))out.media[id]=m; for(const [id,m] of Object.entries(local.media||{}))if(refIds.has(id))out.media[id]=m; return out; }
+async function applyMerged(m){ for(const e of m.entries){ const local=await dbGet("entries",e.id); if(!local||(e.updatedAt||0)>(local.updatedAt||0))await dbPut("entries",e); } for(const [id,ts] of Object.entries(m.tombstones)){ const local=await dbGet("entries",id); if(local&&(local.updatedAt||0)<=ts){ for(const img of (local.images||[]))await deleteImageDeep(img); await dbDel("entries",id); } } for(const [id,du] of Object.entries(m.images||{})){ if(m.videos&&m.videos[id])continue; const have=await dbGet("images",id); if(!have)await dbPut("images",{id,blob:dataURLToBlob(du),addedAt:Date.now()}); } for(const [vid,v] of Object.entries(m.videos||{})){ const have=await dbGet("images",vid); if(!have){ if(v.stillId){ await dbPut("images",{id:vid,blob:dataURLToBlob(v.du),kind:'video',name:'live-'+v.stillId,addedAt:Date.now(),videoType:v.t,stillId:v.stillId}); } else { const b=m.images&&m.images[vid]?dataURLToBlob(m.images[vid]):null; if(b)await dbPut("images",{id:vid,blob:b,kind:'video',name:'clip-'+vid,addedAt:Date.now(),videoType:v.t}); } } } for(const [vid,v] of Object.entries(m.videos||{})){ if(v.stillId){ const still=await dbGet("images",v.stillId); if(still&&still.videoId!==vid){ still.videoId=vid; await dbPut("images",still); } } } for(const id of Object.keys(m.liveEffects||{})){ const r=await dbGet("images",id); if(r&&!r.liveEffect&&!r.videoId){ r.liveEffect=1; await dbPut("images",r); } } for(const b of (m.books||[])){ const local=await dbGet("books",b.id); if(!local||(b.updatedAt||0)>=(local.updatedAt||0))await dbPut("books",b); } if(m.media)await metaSet("mediaIndex",m.media); urlCache.clear(); }
 let syncing=false;
 async function doSync(){ if(syncing)return; const cfg=readSyncForm(); saveSyncCfg(cfg);
   if(cfg.svc==="github"){ if(!cfg.token){ openSyncModal(); return toast("请先填写 GitHub 访问令牌"); } } else { if(!cfg.appId||!cfg.appKey||!cfg.api){ openSyncModal(); return toast("请先填写 LeanCloud 的 App ID / App Key / API 地址"); } }
@@ -2503,7 +2572,15 @@ async function doSync(){ if(syncing)return; const cfg=readSyncForm(); saveSyncCf
     await applyMerged(merged);
     await refreshFeed();
     if($('screen-guides')&&$('screen-guides').classList.contains('active')){ await renderGuides(); } else if($('screen-guide-detail')&&$('screen-guide-detail').classList.contains('active')){ await refreshGuidesCache(); await renderGuideDetail(); }
-    const inner=JSON.stringify(merged);
+    // 本地新加的图先单独传到媒体仓库；云端已经有的跳过，所以平常记一条不会重传旧图
+    if(cfg.svc==="github"){
+      const remoteMedia=(remote&&remote.media)||{};
+      for(const id of Object.keys(merged.media||{})){
+        if(remoteMedia[id]) continue;
+        try{ await uploadMedia(cfg,id); }catch(e){ }
+      }
+    }
+    const inner=JSON.stringify({entries:merged.entries,books:merged.books,tombstones:merged.tombstones,media:merged.media});
     if(cfg.pass){ outer=JSON.stringify({app:"xiaolanji",v:1,enc:"aes-gcm-pbkdf2",data:await encryptText(inner,cfg.pass)}); } else { outer=JSON.stringify({app:"xiaolanji",v:1,enc:"none",data:inner}); }
     if(outer.length>20*1024*1024)throw new Error(`同步数据 ${(outer.length/1024/1024).toFixed(1)}MB，超出单次上限 20MB（实况/视频很占空间）。请删掉几段实况，或用「导出备份」存到本地`);
     cfg.gist=cfg.gist?await pushRemote(cfg,outer):await createRemote(cfg,outer);
@@ -2515,11 +2592,11 @@ async function doSync(){ if(syncing)return; const cfg=readSyncForm(); saveSyncCf
     const expOk=(merged.books||[]).every(b=>{ const vb=((verify&&verify.books)||[]).find(x=>x.id===b.id); return !vb||(vb.expenses||[]).length>=(b.expenses||[]).length; });
     if(allPresent&&booksPresent&&expOk)break;
   }
-  cfg.last=Date.now(); saveSyncCfg(cfg); $("sync-gist").value=cfg.gist; renderSyncMeta(); const imgN=Object.keys(merged.images).length, bkN=merged.books.length; toast(`同步完成：${merged.entries.length} 篇记录 · ${imgN} 张图片 · ${bkN} 册（${(outer.length/1024/1024).toFixed(1)}MB）`); }
+  cfg.last=Date.now(); saveSyncCfg(cfg); $("sync-gist").value=cfg.gist; renderSyncMeta(); const imgN=Object.keys(merged.media||{}).length, bkN=merged.books.length; toast(`同步完成：${merged.entries.length} 篇记录 · ${imgN} 张图片 · ${bkN} 册（${(outer.length/1024).toFixed(0)}KB）`); }
   catch(err){ toast(err.message||"同步失败，请检查网络"); }
   finally{ syncing=false; btn.disabled=false; btn.textContent="立即同步"; }
 }
-function readSyncForm(){ const cfg=getSyncCfg(), d=DEFAULT_SYNC; cfg.svc=$("sync-svc").value||d.svc; cfg.token=$("sync-token").value.trim()||d.token; cfg.appId=$("lc-appid").value.trim(); cfg.appKey=$("lc-appkey").value.trim(); cfg.api=$("lc-api").value.trim(); cfg.pass=$("sync-pass").value||d.pass; cfg.gist=$("sync-gist").value.trim()||d.gist; cfg.auto=$("sync-auto").checked; cfg.svc=d.svc; cfg.token=d.token; cfg.pass=d.pass; cfg.gist=d.gist; return cfg; }
+function readSyncForm(){ const cfg=getSyncCfg(), d=DEFAULT_SYNC; cfg.svc=$("sync-svc").value||d.svc; cfg.token=$("sync-token").value.trim()||d.token; cfg.appId=$("lc-appid").value.trim(); cfg.appKey=$("lc-appkey").value.trim(); cfg.api=$("lc-api").value.trim(); cfg.pass=$("sync-pass").value||d.pass; cfg.gist=$("sync-gist").value.trim()||d.gist; cfg.auto=$("sync-auto").checked; cfg.svc=d.svc; cfg.token=d.token; cfg.pass=d.pass; cfg.gist=d.gist; cfg.mgist=d.mgist; cfg.mowner=d.mowner; return cfg; }
 function applyCfgToForm(cfg){ $("sync-svc").value=cfg.svc||(cfg.token?"github":"leancloud"); $("sync-token").value=cfg.token||""; $("lc-appid").value=cfg.appId||""; $("lc-appkey").value=cfg.appKey||""; $("lc-api").value=cfg.api||""; $("sync-pass").value=cfg.pass||""; $("sync-gist").value=cfg.gist||""; $("sync-auto").checked=(cfg.auto!==false); toggleSyncSec(); }
 function toggleSyncSec(){ const svc=$("sync-svc").value; $("sync-sec-leancloud").hidden=(svc!=="leancloud"); $("sync-sec-github").hidden=(svc!=="github"); renderSyncSteps(svc); }
 function renderSyncSteps(svc){ const el=$("sync-steps"); if(!el)return; el.textContent = svc==="github" ? "令牌在 GitHub → 头像 → Settings → Developer settings → Tokens (classic) 生成，勾选 gist。" : "在 LeanCloud 控制台创建应用，复制 App ID / App Key / REST API 地址填入上方。"; }
